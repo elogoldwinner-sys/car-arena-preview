@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>LingoBite Car Arena (prototype)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1446; font-family: system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none; color: #fff; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,.45); }
+  #hud .pill { background: rgba(30,20,90,.55); border-radius: 14px; padding: 6px 12px; backdrop-filter: blur(4px); }
+  #speed { font-size: 22px; } #speed small { font-size: 12px; opacity: .8; margin-left: 3px; }
+  #reset { pointer-events: auto; border: 0; background: rgba(255,255,255,.9); color: #3b2a9a; font-weight: 800; border-radius: 14px; padding: 8px 14px; }
+  .pad { position: fixed; bottom: 22px; display: none; gap: 14px; }
+  #left { left: 18px; } #right { right: 18px; }
+  .btn { width: 84px; height: 84px; border-radius: 50%; border: 3px solid rgba(255,255,255,.85); background: rgba(60,40,160,.45); color: #fff; font-size: 34px; font-weight: 900; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
+  .btn.on { background: rgba(255,170,0,.8); }
+  .btn.gas { background: rgba(40,170,90,.55); } .btn.gas.on { background: rgba(60,230,120,.9); }
+  .btn.brk { background: rgba(200,60,60,.5); } .btn.brk.on { background: rgba(255,90,90,.9); }
+  body.touch .pad { display: flex; }
+  #hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: #fff; opacity: .8; font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.5); pointer-events: none; }
+  body.touch #hint { display: none; }
+  #fps { position: fixed; top: 52px; left: 14px; color: #fff; font: 12px monospace; display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena &middot; solo prototype</div><button id="reset">Reset</button></div></div>
+<div id="fps"></div>
+<div class="pad" id="left"><div class="btn" data-k="left">&#9664;</div><div class="btn" data-k="right">&#9654;</div></div>
+<div class="pad" id="right"><div class="btn brk" data-k="brake">&#9632;</div><div class="btn gas" data-k="gas">&#9650;</div></div>
+<div id="hint">Arrow keys or WASD to drive &middot; Space = handbrake drift &middot; R = reset</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"}}</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
