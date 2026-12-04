@@ -23,6 +23,9 @@
   #nitrobar { position: fixed; top: 54px; left: 12px; width: 90px; height: 8px; border-radius: 6px; background: rgba(30,20,90,.5); overflow: hidden; }
   #nitro { height: 100%; width: 100%; background: linear-gradient(90deg,#ff7a1a,#ffd23f); }
   .btn.bst { background: rgba(255,170,0,.5); } .btn.bst.on { background: rgba(255,210,60,.95); }
+  #item { position: fixed; top: 74px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(255,90,200,.75); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
+  #toast { position: fixed; top: 96px; left: 0; right: 0; text-align: center; color: #fff; font-weight: 900; font-size: 22px; text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #firebtn { display: none; position: fixed; right: 18px; bottom: 120px; background: rgba(255,90,200,.6); } body.touch #firebtn { display: flex; }
   #fps { position: fixed; top: 68px; left: 14px; color: #fff; font: 12px monospace; display: none; }
   @media (max-width: 520px) { .btn { width: 58px; height: 58px; font-size: 24px; } .pad { gap: 8px; bottom: 18px; } #left { left: 10px; } #right { right: 10px; } #hud .pill { font-size: 12px; padding: 5px 9px; } #speed { font-size: 18px; } #reset { padding: 6px 10px; font-size: 12px; } }
 </style>
@@ -31,10 +34,12 @@
 <canvas id="view"></canvas>
 <div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena &middot; 2.5D prototype</div><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
+<div id="item"></div><div id="toast"></div>
+<div class="btn" id="firebtn" data-k="fire">&#9733;</div>
 <div id="fps"></div>
 <div class="pad" id="left"><div class="btn" data-k="left">&#9664;</div><div class="btn" data-k="right">&#9654;</div></div>
 <div class="pad" id="right"><div class="btn bst" data-k="boost">&#9889;</div><div class="btn brk" data-k="brake">&#9632;</div><div class="btn gas" data-k="gas">&#9650;</div></div>
-<div id="hint">Arrow keys or WASD to drive &middot; Shift = boost &middot; Space = handbrake drift &middot; R = reset</div>
+<div id="hint">Arrow keys or WASD to drive &middot; Shift = boost &middot; Space = drift &middot; F = fire item &middot; R = reset</div>
 
 <script type="module" src="./game2d.js"></script>
 </body>
