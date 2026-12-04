@@ -7,7 +7,7 @@ const KEY = 'sb_publishable_SN4K06oq7xljgC3-UOPgRA_ZWzwS7Lw';
 const AR = /[\u0600-\u06ff]/;
 const fix = (s, cap) => cap ? s.charAt(0).toUpperCase() + s.slice(1) : s.charAt(0).toLowerCase() + s.slice(1);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const norm = (s) => s.toLowerCase().replace(/[^a-z' ]/g, '').trim();
+const norm = (s) => (s || '').toLowerCase().replace(/[^a-z\u0600-\u06ff' ]/g, '').trim();
 const SUF = ['ing', 'ed', 'ly', 'tion', 'sion', 'ment', 'ness', 'ful', 'less', 'able', 'ous', 'ive', 'er', 'or', 'ist', 'y', 's'];
 const sufOf = (w) => SUF.find((x) => w.length > x.length + 2 && w.endsWith(x)) || '';
 const lcp = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
@@ -37,8 +37,24 @@ export function fromSets(sets) {
     for (const i of its) {
       const given = (i.wrong || []).filter((w) => w && !AR.test(w));        // optional "wrong" answers on an item win when a set carries them
       const w = given.length >= 3 ? given.slice(0, 3) : pickWrong(i, terms); if (!w) continue;
-      out.push({ q: i.clue, a: i.term, w, set: st.title });
+      out.push({ q: i.clue, a: i.term, w, set: st.title, blank: true });
     }
+  }
+  return out;
+}
+/* Embedded in LingoBite Play: the parent page sends the chosen set's items. Every set type works: a blank sentence (clue has ___) keeps
+   the old behaviour; any other item is asked as clue -> term (Arabic and English both fine). Wrong answers: the item's own wrong[] first, then
+   look-alike terms from the same set, and as a last resort any other terms of the set. */
+export function fromItems(items, title) {
+  const its = (items || []).filter((i) => i && i.clue && i.term && String(i.clue).length < 220 && String(i.term).length < 48);
+  const terms = [...new Set(its.map((i) => String(i.term)))];
+  const out = [];
+  for (const i of its) {
+    const blank = String(i.clue).includes('___');
+    const given = [...new Set((i.wrong || []).map(String).filter((w) => w && w !== i.term))];
+    let w = given.length >= 3 ? given.slice(0, 3) : pickWrong(i, terms);
+    if (!w) { const rest = terms.filter((t) => norm(t) !== norm(i.term)); if (rest.length < 3) continue; w = shuffle(rest).slice(0, 3); }
+    out.push({ q: String(i.clue), a: String(i.term), w, set: title || '', blank });
   }
   return out;
 }
@@ -51,11 +67,12 @@ export class Questions {
       if (q.length) { this.pool = q; this.deck = []; this.source = 'live'; this.sets = sets.length; }
     } catch (e) { /* no network: the game falls back to direct pickups */ }
   }
+  setPool(pool) { this.pool = pool; this.deck = []; this.source = 'parent'; }
   ready() { return this.pool.length > 0; }
   next() {
     if (!this.deck.length) this.deck = shuffle(this.pool.slice());
     const it = this.deck.pop(), cap = it.q.trimStart().startsWith('___');
-    const a = fix(it.a, cap), opts = shuffle([a, ...it.w.map((x) => fix(x, cap))]);
+    const a = it.blank === false ? it.a : fix(it.a, cap), opts = shuffle([a, ...it.w.map((x) => it.blank === false ? x : fix(x, cap))]);
     return { q: it.q, opts, correct: opts.indexOf(a), set: it.set };
   }
 }
