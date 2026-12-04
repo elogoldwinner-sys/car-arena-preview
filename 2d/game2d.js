@@ -4,7 +4,7 @@ import { MAPS, MAPS_OLD } from './maps.js';
 /* art set: new (default) or the previous art with ?art=old, for comparison. Only the chosen set is downloaded. */
 const OLD = new URLSearchParams(location.search).get('art') === 'old';
 const MAPS_USE = OLD ? MAPS_OLD : MAPS;
-const FLOOR = OLD ? (await import('./floor-asset.js')).FLOOR : (await import('./art-floor.js')).FLOOR;
+let FLOOR = OLD ? (await import('./floor-asset.js')).FLOOR : (await import('./art-floor.js')).FLOOR;
 const OBST = OLD ? OBST_OLD : (await import('./art-obst.js')).OBST;
 const NEWART = OLD ? null : await import('./art-misc.js');
 import { Questions } from './questions.js';
@@ -51,6 +51,9 @@ const FULL_OBST = new URLSearchParams(location.search).get('obst') === 'full';
 for (const p of (FULL_OBST || !MAP.propsLite) ? MAP.props : MAP.propsLite) addProp(...p);
 for (const [x, y] of MAP.pads) PADS.push({ x: W2(x), z: W2(y), t: 0 });
 const DEFAULT_LOOK = MAP.look;
+// A map can bring its own floor art (and its own measured wall box, in floor pixels). Only that map downloads it.
+if (!OLD && MAP.floorFile) { FLOOR = (await import('./' + MAP.floorFile)).FLOOR; }
+if (!OLD && MAP.wall) { const w = MAP.wall; Object.assign(WALL, { cx: W2(w.cx), cz: W2(w.cz), hx: w.hx * MPP, hz: w.hz * MPP, r: (w.r ?? 30) * MPP }); }
 const START_Z = 19.0;
 const ARENA = 46;             // half-size of the arena in metres (floor art covers 92 x 92 m)
 const ASSETS = {
