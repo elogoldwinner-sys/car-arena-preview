@@ -69,6 +69,8 @@
   body.standalone #fsbtn { display: none; }
   @media (max-height: 460px) { #quiz { padding-top: 8px; } #qcard { padding: 10px 12px 12px; } #qtop { margin-bottom: 6px; } #qtext { font-size: 16px; margin-bottom: 8px; } .qopt { min-height: 44px; padding: 8px 6px; font-size: 16px; border-width: 2px; } #qopts { gap: 8px; } #qmsg { margin-top: 8px; min-height: 20px; font-size: 15px; } }
   #hud { align-items: flex-start; } #toast { box-sizing: border-box; padding: 0 130px 0 24px; font-size: 20px; }
+  #banner { position: fixed; left: 50%; bottom: 232px; transform: translateX(-50%); max-width: 84%; padding: 5px 10px; border-radius: 10px; background: rgba(30,20,90,.86); color: #fff; font: 600 11px/1.3 system-ui, sans-serif; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
+  #toast { padding: 0; font-size: 22px; }
 </style>
 </head>
 <body>
@@ -78,6 +80,7 @@
 <div id="queue"></div><div id="shieldtag"></div><div id="toast"></div>
 <div id="quiz"><div id="qcard"><div id="qtop"><span>QUESTION</span><div id="qtrack"><div id="qbar"></div></div></div><div id="qtext"></div><div id="qopts"></div><div id="qmsg"></div></div></div>
 <div id="opts"><a id="mapbtn" href="#">Map</a><a id="quizbtn" href="#">Quiz</a><a id="obstbtn" href="#">Obstacles</a></div>
+<div id="banner"></div>
 <div id="fps"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="acts"><div class="btn act fire" id="firebtn" data-k="fire">&#9733;</div><div class="btn act bst" data-k="boost">&#9889;</div><div class="btn act drf" data-k="hand">&#8765;</div><div class="btn act rev" id="revbtn" data-k="rev">R</div></div>
