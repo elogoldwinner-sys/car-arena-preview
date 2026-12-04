@@ -1,7 +1,12 @@
 import { PLACEHOLDERS } from './placeholder-assets.js';
-import { FLOOR } from './floor-asset.js';
-import { OBST, CAR } from './props-asset.js';
-import { MAPS } from './maps.js';
+import { OBST as OBST_OLD, CAR } from './props-asset.js';
+import { MAPS, MAPS_OLD } from './maps.js';
+/* art set: new (default) or the previous art with ?art=old, for comparison. Only the chosen set is downloaded. */
+const OLD = new URLSearchParams(location.search).get('art') === 'old';
+const MAPS_USE = OLD ? MAPS_OLD : MAPS;
+const FLOOR = OLD ? (await import('./floor-asset.js')).FLOOR : (await import('./art-floor.js')).FLOOR;
+const OBST = OLD ? OBST_OLD : (await import('./art-obst.js')).OBST;
+const NEWART = OLD ? null : await import('./art-misc.js');
 import { Questions } from './questions.js';
 
 /* LingoBite Car Arena - 2.5D sprite prototype (solo).
@@ -25,22 +30,23 @@ const CONFIG = {
 const K = Math.min(1, Math.max(0.55, parseFloat(new URLSearchParams(location.search).get('tilt')) || 1)); // 1 = straight top-down. ?tilt=0.75 squashes the ground to preview a tilted look.
 
 /* ---- arena floor art (user's 1024px image, cropped 930px square from (48,48)). Pixel -> metres. ---- */
-const FLOOR_PX = 1254, FLOOR_M = 96, MPP = FLOOR_M / FLOOR_PX, FC = FLOOR_PX / 2;   // metres per floor pixel, centre pixel
+const FLOOR_PX = 1254, FLOOR_M = OLD ? 96 : 111, MPP = FLOOR_M / FLOOR_PX, FC = FLOOR_PX / 2;   // metres per floor pixel, centre pixel
 const W2 = (p) => (p - FC) * MPP;
-const WALL = { cx: W2(626), cz: W2(627), hx: 546 * MPP, hz: 545 * MPP, r: 70 * MPP };   // inner edge of the candy walls, measured on the floor art
-const COLS = [], PROPS = [];
+const WALL = OLD ? { cx: W2(626), cz: W2(627), hx: 546 * MPP, hz: 545 * MPP, r: 70 * MPP } : { cx: W2(625), cz: W2(632), hx: 474 * MPP, hz: 477 * MPP, r: 30 * MPP };   // inner edge of the walls, measured on the floor art   // inner edge of the candy walls, measured on the floor art
+const COLS = [], PROPS = [], RAMPS = [];
 // obstacle sprites from the user's art. size = sprite width in floor pixels (wedge: its length). Positions are in floor pixels (1254 px square).
 function addProp(type, x, y, size, rot = 0) {
   const o = OBST[type], dim = type === 'wedge' ? o.w : o.w, sc = size * MPP / dim, cx = W2(x), cz = W2(y), ay = o.ay ?? 0.5;
   PROPS.push({ type, x: cx, z: cz, rot, sc, ay });
   const T = (lx, ly) => ({ x: cx + lx * Math.cos(rot) - ly * Math.sin(rot), z: cz + lx * Math.sin(rot) + ly * Math.cos(rot) });
   const col = (l1, l2, r) => { const p1 = T(l1[0] * sc, l1[1] * sc), p2 = T(l2[0] * sc, l2[1] * sc); COLS.push({ x: p1.x, z: p1.z, x2: p2.x, z2: p2.z, r: r * sc }); };
-  if (type === 'wedge') col([-0.27 * o.w, 0.02 * o.h], [0.27 * o.w, 0.02 * o.h], 0.27 * o.h);
+  if (type === 'ramp') RAMPS.push({ x: cx, z: cz, rot, hw: 0.36 * o.w * sc, hh: 0.45 * o.h * sc, dx: Math.sin(rot), dz: -Math.cos(rot) });
+  else if (type === 'wedge') col([-0.27 * o.w, 0.02 * o.h], [0.27 * o.w, 0.02 * o.h], 0.27 * o.h);
   else if (type === 'cookie2') col([0, o.w / 2 - o.h / 2], [0, o.h / 2 - o.w / 2], 0.46 * o.w);
   else col([0, 0], [0, 0], 0.46 * o.w);   // everything else: one circle on the body (lollipop: head only, the stick is decoration)
 }
 const PADS = [];
-const MAP_ID = MAPS[new URLSearchParams(location.search).get('map')] ? new URLSearchParams(location.search).get('map') : 'candy', MAP = MAPS[MAP_ID];
+const MAP_ID = MAPS_USE[new URLSearchParams(location.search).get('map')] ? new URLSearchParams(location.search).get('map') : 'candy', MAP = MAPS_USE[MAP_ID];
 for (const p of MAP.props) addProp(...p);
 for (const [x, y] of MAP.pads) PADS.push({ x: W2(x), z: W2(y), t: 0 });
 const DEFAULT_LOOK = MAP.look;
@@ -89,7 +95,7 @@ document.querySelectorAll('.btn').forEach((btn) => {
   const up = (e) => { if (padState.get(e.pointerId) === k) { padState.delete(e.pointerId); keys[k] = [...padState.values()].includes(k); btn.classList.toggle('on', keys[k]); } };
   btn.addEventListener('pointerdown', down); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
 });
-{ const ids = Object.keys(MAPS), nx = ids[(ids.indexOf(MAP_ID) + 1) % ids.length], u = (k, v) => { const q = new URLSearchParams(location.search); q.set(k, v); return '?' + q.toString(); };
+{ const ids = Object.keys(MAPS_USE), nx = ids[(ids.indexOf(MAP_ID) + 1) % ids.length], u = (k, v) => { const q = new URLSearchParams(location.search); q.set(k, v); return '?' + q.toString(); };
   const mb = document.getElementById('mapbtn'); mb.textContent = 'Map: ' + MAP.name; mb.href = u('map', nx);
   const qb = document.getElementById('quizbtn'); qb.textContent = QUIZ ? 'Quiz: on' : 'Quiz: off'; qb.href = u('quiz', QUIZ ? '0' : '1'); }
 document.getElementById('reset').addEventListener('click', () => game.reset());
@@ -105,6 +111,7 @@ async function loadAll() {
     catch { if (PLACEHOLDERS[key]) { out[key] = await loadImg(PLACEHOLDERS[key]); used[key] = 'placeholder'; } }
   }
   out.obst = {}; for (const k in OBST) out.obst[k] = await loadImg(OBST[k].src);
+  if (NEWART) { out.platform = await loadImg(NEWART.PLATFORM); out.orb = await loadImg(NEWART.ORB); }
   window.__assetsUsed = used;
   return out;
 }
@@ -116,7 +123,9 @@ function hsv2rgb(h, s, v) { const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 
 function recolor(img, fn) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const [h, s, v] = rgb2hsv(a[i], a[i + 1], a[i + 2]), o = fn(h, s, v); const [r, gg, b] = hsv2rgb(o[0], Math.min(1, o[1]), Math.min(1, o[2])); a[i] = r; a[i + 1] = gg; a[i + 2] = b; } g.putImageData(d, 0, 0); return c; }
 // floor looks: only the teal parts (hue 150-205) move, cream, gold, cookies and cupcakes stay as drawn
 const FLOOR_LOOKS = { orig: null, plum: [285, 1, 0.95], orange: [22, 1, 1], dark: [235, 1, 0.5], berry: [335, 1, 0.95] };
-function floorLook(img, name) { const L = FLOOR_LOOKS[name]; if (!L) return img; return recolor(img, (h, s, v) => (h >= 135 && h <= 215 && s > 0.07) ? [L[0], s * L[1], v * L[2]] : [h, s, v]); }
+function floorLook(img, name) {
+  if (!OLD && name === 'berry') return recolor(img, (h, s, v) => (h >= 8 && h <= 40 && s > 0.4) ? [345, s * 0.85, Math.min(1, v * 1.05)] : [h, s, v]);   // new floor: the orange tiles turn strawberry pink
+  const L = FLOOR_LOOKS[name]; if (!L || !OLD) return img; return recolor(img, (h, s, v) => (h >= 135 && h <= 215 && s > 0.07) ? [L[0], s * L[1], v * L[2]] : [h, s, v]); }
 const tintCar = (img, deg) => recolor(img, (h, s, v) => (h >= 150 && h <= 215 && s > 0.25) ? [(h + deg + 360) % 360, s, v] : [h, s, v]);   // only the teal body moves
 
 /* ---------- placeholder floor + grass (drawn in code) ---------- */
@@ -147,6 +156,7 @@ function compact(a, keep) { let j = 0; for (let i = 0; i < a.length; i++) if (ke
 const ICONS = {};
 function itemIcon(id) {
   if (ICONS[id]) return ICONS[id];
+  if (NEWART && NEWART.ICONS[id]) return (ICONS[id] = NEWART.ICONS[id]);
   const w = CONFIG.weapons[id], c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
   const gr = g.createRadialGradient(36, 32, 6, 48, 48, 46); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, w.color); gr.addColorStop(1, w.color);
   g.fillStyle = gr; g.beginPath(); g.arc(48, 48, 44, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5; g.stroke();
@@ -235,7 +245,7 @@ class Game {
     const z = this.quiz; if (!z) return;
     if (!z.done) { z.t -= dt; document.getElementById('qbar').style.width = Math.max(0, z.t / CONFIG.questionTimerSec * 100) + '%'; if (z.t <= 0) this.answer(-1); return; }
     z.hold -= dt; if (z.hold > 0) return;
-    const pad = z.pad; pad.t = CONFIG.padRespawn; this.quiz = null; document.getElementById('quiz').style.display = 'none'; document.getElementById('qmsg').textContent = '';
+    const pad = z.pad; pad.t = CONFIG.padRespawn; this.quiz = null; this._qd = false; document.getElementById('quiz').style.display = 'none'; document.getElementById('qmsg').textContent = '';
     this.stats.asked++; if (this.qResult) { this.stats.right++; this.grant(); }
     this.last = performance.now(); this.acc = 0;
   }
@@ -257,10 +267,11 @@ class Game {
   world(st, dt, hit) {
     this.shield = Math.max(0, this.shield - dt); this.nitroBoost = Math.max(0, this.nitroBoost - dt); this.oilT = Math.max(0, this.oilT - dt);
     if (keys.fire && !this._fp) this.fire(); this._fp = keys.fire;
+    { let on = false; for (const r of RAMPS) { const lx = st.x - r.x, lz = st.z - r.z, al = lx * r.dx + lz * r.dz, ac = -lx * r.dz + lz * r.dx; if (Math.abs(al) < r.hh && Math.abs(ac) < r.hw && st.vx * r.dx + st.vz * r.dz > 4) { on = true; break; } } if (on) { if (!this.onRamp) this.toast('Boost ramp!'); this.nitroBoost = Math.max(this.nitroBoost, 0.9); } this.onRamp = on; }
     // pads -> items (one pickup look; the item is revealed when it is collected). Full queue = the pad stays.
     for (const p of PADS) {
       if (p.t > 0) { p.t -= dt; continue; }
-      if (Math.hypot(st.x - p.x, st.z - p.z) < 3.4 && this.queue.length < CONFIG.queueMax) { if (QUIZ) { this.openQuiz(p); this.splat(p.x, p.z, '#ffd23f', 16); } else if (this.grant()) { p.t = CONFIG.padRespawn; this.splat(p.x, p.z, '#ffd23f', 16); } }
+      if (Math.hypot(st.x - p.x, st.z - p.z) < 3.4 && this.queue.length < CONFIG.queueMax) { if (QUIZ && this.questions.ready()) { this.openQuiz(p); this.splat(p.x, p.z, '#ffd23f', 16); } else if (this.grant()) { p.t = CONFIG.padRespawn; this.splat(p.x, p.z, '#ffd23f', 16); } }
     }
     // chocolate traps: heavy drag while a car is inside (no random spin). The owner is safe for a short grace; a shield blocks it.
     for (const o of this.oils) { o.life -= dt; o.grace -= dt;
@@ -458,7 +469,9 @@ class Game {
     // floor, squashed by K
     g.save(); g.translate(this.px(0), this.py(0)); g.scale(S * FLOOR_M / this.floor.width, S * K * FLOOR_M / this.floor.height);
     g.imageSmoothingQuality = 'high'; g.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2); g.restore();
+    if (this.img.platform) { const pw = 300 * MPP * S; g.save(); g.translate(this.px(WALL.cx), this.py(WALL.cz)); g.scale(1, K); g.imageSmoothingQuality = 'high'; g.drawImage(this.img.platform, -pw / 2, -pw / 2, pw, pw); g.restore(); }
     for (const p of PROPS) { // soft shadow first, then the sprite
+      if (p.type === 'ramp') continue;
       const im = this.img.obst[p.type], w = im.width * p.sc * this.S, h = im.height * p.sc * this.S, B = 4000, d = this.dpr;
       g.save(); g.translate(this.px(p.x) - B, this.py(p.z)); g.scale(1, K); g.rotate(p.rot);
       g.shadowColor = 'rgba(40,15,50,0.42)'; g.shadowBlur = Math.max(6, this.S * 0.55) * d; g.shadowOffsetX = (B + 0.5 * this.S) * d; g.shadowOffsetY = 0.8 * this.S * K * d;
@@ -471,9 +484,10 @@ class Game {
         g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(0, 0, R * 1.12, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 0.14 * S; g.stroke();
         if (p.t <= 0) { const rr = R * 0.92 * (1 + 0.04 * bob), up = (0.35 + 0.12 * bob) * S;
           g.fillStyle = 'rgba(30,10,50,.3)'; g.beginPath(); g.ellipse(0.2 * S, 0.2 * S, rr * 0.9, rr * 0.9, 0, 0, 6.283); g.fill();
+          if (this.img.orb) { g.drawImage(this.img.orb, -rr * 1.1, -up - rr * 1.1, rr * 2.2, rr * 2.2); } else {
           const og = g.createRadialGradient(-rr * 0.3, -rr * 0.3 - up, rr * 0.1, 0, -up, rr); og.addColorStop(0, '#fff6c8'); og.addColorStop(0.45, '#ffc933'); og.addColorStop(1, '#e08a00');
           g.fillStyle = og; g.beginPath(); g.arc(0, -up, rr, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.12 * S; g.stroke();
-          g.fillStyle = '#7a3f00'; g.font = '900 ' + Math.round(rr * 1.25) + 'px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, -up + rr * 0.06); }
+          g.fillStyle = '#7a3f00'; g.font = '900 ' + Math.round(rr * 1.25) + 'px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, -up + rr * 0.06); } }
         g.restore(); } }
     // chocolate traps
     for (const o of this.oils) { g.save(); g.translate(this.px(o.x), this.py(o.z)); g.scale(1, K); g.globalAlpha = Math.min(1, o.life / 2) * 0.95; const R = o.r * S;
@@ -543,7 +557,7 @@ class Game {
   }
   loop(now) {
     const raw = Math.max(0.0005, (now - this.last) / 1000); this.last = now; const dt = Math.min(0.1, raw), STEP = 1 / 120;
-    if (this.quiz) { this.quizTick(raw); this.acc = 0; this.draw(dt); requestAnimationFrame(this.loop); return; }
+    if (this.quiz) { this.quizTick(raw); this.acc = 0; if (!this._qd) { this.draw(dt); this._qd = true; } requestAnimationFrame(this.loop); return; }
     this.acc += dt; let n = 0; if (!this.pp) this.snap();
     while (this.acc >= STEP && n < 8) { this.snap(); this.physics(STEP); this.acc -= STEP; n++; }
     if (n >= 8) this.acc = 0;
