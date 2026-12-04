@@ -36,6 +36,7 @@ const WALL = OLD ? { cx: W2(626), cz: W2(627), hx: 546 * MPP, hz: 545 * MPP, r: 
 const COLS = [], PROPS = [], RAMPS = [];
 // obstacle sprites from the user's art. size = sprite width in floor pixels (wedge: its length). Positions are in floor pixels (1254 px square).
 function addProp(type, x, y, size, rot = 0) {
+  if (type.startsWith('sb_')) size *= 1.18;   // strawberry-set sprites are tighter-cropped than the candy set
   const o = OBST[type], dim = type === 'wedge' ? o.w : o.w, sc = size * MPP / dim, cx = W2(x), cz = W2(y), ay = o.ay ?? 0.5;
   PROPS.push({ type, x: cx, z: cz, rot, sc, ay });
   const T = (lx, ly) => ({ x: cx + lx * Math.cos(rot) - ly * Math.sin(rot), z: cz + lx * Math.sin(rot) + ly * Math.cos(rot) });
@@ -48,6 +49,7 @@ function addProp(type, x, y, size, rot = 0) {
 const PADS = [];
 const MAP_ID = MAPS_USE[new URLSearchParams(location.search).get('map')] ? new URLSearchParams(location.search).get('map') : 'candy', MAP = MAPS_USE[MAP_ID];
 const FULL_OBST = new URLSearchParams(location.search).get('obst') === 'full';
+if (!OLD && MAP.obstFile) Object.assign(OBST, (await import('./' + MAP.obstFile)).OBST_BERRY);   // map-specific obstacle art, downloaded only for that map
 for (const p of (FULL_OBST || !MAP.propsLite) ? MAP.props : MAP.propsLite) addProp(...p);
 for (const [x, y] of MAP.pads) PADS.push({ x: W2(x), z: W2(y), t: 0 });
 const DEFAULT_LOOK = MAP.look;
