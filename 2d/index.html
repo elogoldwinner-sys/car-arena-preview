@@ -34,6 +34,8 @@
   .act.bst { width: 80px; height: 80px; right: 134px; bottom: 26px; }
   .act.drf { width: 80px; height: 80px; right: 100px; bottom: 124px; background: rgba(90,160,255,.55); font-size: 38px; } .act.drf.on { background: rgba(130,200,255,.95); }
   @media (max-width: 520px) { #stick { width: 128px; height: 128px; left: 14px; bottom: 24px; } #knob { width: 56px; height: 56px; margin: -28px 0 0 -28px; } #acts { width: 200px; height: 200px; } .act.fire { width: 88px; height: 88px; right: 12px; bottom: 26px; } .act.bst { width: 66px; height: 66px; right: 108px; bottom: 22px; font-size: 28px; } .act.drf { width: 66px; height: 66px; right: 82px; bottom: 108px; font-size: 30px; } }
+  .act.rev { width: 66px; height: 66px; right: 14px; bottom: 150px; font-size: 28px; background: rgba(120,120,140,.5); } .act.rev.on { background: rgba(255,90,90,.95); box-shadow: 0 0 14px rgba(255,90,90,.9); }
+  @media (max-width: 520px) { .act.rev { width: 54px; height: 54px; right: 10px; bottom: 124px; font-size: 24px; } }
   #fps { position: fixed; top: 68px; left: 14px; color: #fff; font: 12px monospace; display: none; }
   @media (max-width: 520px) { .btn { width: 58px; height: 58px; font-size: 24px; } .pad { gap: 8px; bottom: 18px; } #left { left: 10px; } #right { right: 10px; } #hud .pill { font-size: 12px; padding: 5px 9px; } #speed { font-size: 18px; } #reset { padding: 6px 10px; font-size: 12px; } }
 </style>
@@ -45,7 +47,7 @@
 <div id="item"></div><div id="toast"></div>
 <div id="fps"></div>
 <div id="stick"><div id="knob"></div></div>
-<div id="acts"><div class="btn act fire" id="firebtn" data-k="fire">&#9733;</div><div class="btn act bst" data-k="boost">&#9889;</div><div class="btn act drf" data-k="hand">&#8765;</div></div>
+<div id="acts"><div class="btn act fire" id="firebtn" data-k="fire">&#9733;</div><div class="btn act bst" data-k="boost">&#9889;</div><div class="btn act drf" data-k="hand">&#8765;</div><div class="btn act rev" id="revbtn" data-k="rev">R</div></div>
 <div id="hint">Arrow keys or WASD to drive &middot; Shift = boost &middot; Space = drift &middot; F = fire item &middot; R = reset</div>
 
 <script type="module" src="./game2d.js"></script>
