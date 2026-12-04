@@ -1,5 +1,6 @@
 import { PLACEHOLDERS } from './placeholder-assets.js';
 import { FLOOR } from './floor-asset.js';
+import { OBST, PICK } from './props-asset.js';
 
 /* LingoBite Car Arena - 2.5D sprite prototype (solo).
    Fixed tilted top-down camera. The world is flat (x, z in metres). Floor art is drawn squashed vertically by K, cars and props
@@ -13,17 +14,26 @@ const FLOOR_M = 100, MPP = FLOOR_M / 930, FC = 465;   // metres per cropped pixe
 const W2 = (p) => (p - FC) * MPP;
 const WALL = { cx: W2(512.5 - 48), cz: W2(512.5 - 48), hx: (900 - 125) / 2 * MPP, hz: (895 - 130) / 2 * MPP, r: 75 * MPP };
 const cap = (x, y, x2, y2, r) => ({ x: W2(x - 48), z: W2(y - 48), x2: W2((x2 ?? x) - 48), z2: W2((y2 ?? y) - 48), r: r * MPP });
-const COLS = [
-  cap(395, 238, 395, 238, 38), cap(445, 262, 585, 235, 14),             // top-left cupcake + wedge
-  cap(636, 155, 636, 155, 38), cap(632, 230, 632, 230, 38), cap(806, 217, 806, 217, 28),   // top-right group
-  cap(791, 413, 791, 413, 38), cap(790, 512, 790, 512, 34), cap(787, 567, 787, 567, 30), cap(776, 430, 782, 560, 14), // right stack
-  cap(237, 453, 237, 453, 33), cap(231, 511, 231, 511, 33), cap(232, 606, 232, 606, 38), cap(240, 470, 238, 590, 14), // left stack
-  cap(385, 765, 385, 765, 38), cap(378, 815, 378, 815, 35), cap(380, 880, 380, 880, 38),            // bottom-left stack
-  cap(435, 790, 585, 758, 14),                                                                    // bottom wedge
-  cap(636, 788, 636, 788, 38), cap(641, 868, 641, 868, 36), cap(640, 810, 640, 860, 14)             // bottom-right stack
-];
+const COLS = [], PROPS = [];
+// obstacle sprites keyed from the user's art. size = sprite width in floor-image pixels (wedge: its length). Positions are in the 1024 px floor image.
+function addProp(type, x, y, size, rot = 0) {
+  const o = OBST[type], dim = type === 'wedge' ? o.h : o.w, sc = size * MPP / dim, cx = W2(x - 48), cz = W2(y - 48), ay = o.ay ?? 0.5;
+  PROPS.push({ type, x: cx, z: cz, rot, sc, ay });
+  const T = (lx, ly) => ({ x: cx + lx * Math.cos(rot) - ly * Math.sin(rot), z: cz + lx * Math.sin(rot) + ly * Math.cos(rot) });
+  const col = (l1, l2, r) => { const p1 = T(l1[0] * sc, l1[1] * sc), p2 = T(l2[0] * sc, l2[1] * sc); COLS.push({ x: p1.x, z: p1.z, x2: p2.x, z2: p2.z, r: r * sc }); };
+  if (type === 'wedge') col([0, -0.33 * o.h], [0, 0.3 * o.h], 0.09 * o.h);
+  else if (type === 'cookie2') col([0, o.w / 2 - o.h / 2], [0, o.h / 2 - o.w / 2], 0.46 * o.w);
+  else if (type === 'lolli') col([0, 0], [0, 0], 0.46 * o.w);
+  else col([0, 0], [0, 0], 0.46 * o.w);
+}
+addProp('cup_pink', 395, 238, 78); addProp('wedge', 515, 250, 150, -1.65);
+addProp('donut', 636, 155, 78); addProp('cup_choc', 632, 235, 78); addProp('lolli', 806, 217, 62);
+addProp('cookie', 791, 405, 78); addProp('gummy', 790, 505, 74); addProp('cookie2', 788, 612, 80, 0.3);
+addProp('donut', 237, 450, 78); addProp('cup_pink', 231, 545, 78); addProp('gummy', 232, 640, 74);
+addProp('cup_choc', 385, 765, 78); addProp('cookie', 378, 850, 78); addProp('wedge', 505, 790, 150, -1.45);
+addProp('cup_pink', 636, 770, 78); addProp('cookie', 641, 850, 78);
 const PADS = [[304, 300, '#4cc9ff'], [720, 300, '#ff4de1'], [309, 714, '#ff4de1'], [716, 714, '#6dff4c'], [246, 774, '#fff04c'], [778, 774, '#4cffa0']].map(([x, y, c]) => ({ x: W2(x - 48), z: W2(y - 48), c, t: 0, ...(({ '#4cc9ff': { type: 'shield', icon: 'S' }, '#ff4de1': { type: 'jelly', icon: 'J' }, '#6dff4c': { type: 'nitro', icon: 'N' }, '#4cffa0': { type: 'nitro', icon: 'N' }, '#fff04c': { type: 'oil', icon: 'O' } })[c]) }));
-const DEFAULT_LOOK = 'orange';
+const DEFAULT_LOOK = 'orig';
 const START_Z = W2(690 - 48);
 const ARENA = 46;             // half-size of the arena in metres (floor art covers 92 x 92 m)
 const ASSETS = {
@@ -48,6 +58,13 @@ addEventListener('keydown', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] 
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || params.has('touch')) document.body.classList.add('touch');
+const stick = { on: false, x: 0, y: 0, mag: 0, id: null };
+{ const el = document.getElementById('stick'), kn = document.getElementById('knob');
+  const upd = (e) => { const r = el.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const m = Math.hypot(dx, dy), c = Math.min(1, m / R); if (m > 0) { dx = dx / m * c; dy = dy / m * c; } stick.x = dx; stick.y = dy; stick.mag = c; kn.style.transform = `translate(${dx * R * 0.7}px,${dy * R * 0.7}px)`; };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); stick.id = e.pointerId; stick.on = true; upd(e); });
+  el.addEventListener('pointermove', (e) => { if (stick.on && e.pointerId === stick.id) upd(e); });
+  const end = (e) => { if (e.pointerId !== stick.id) return; stick.on = false; stick.id = null; stick.mag = 0; kn.style.transform = ''; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end); }
 const padState = new Map();
 document.querySelectorAll('.btn').forEach((btn) => {
   const k = btn.dataset.k;
@@ -66,6 +83,8 @@ async function loadAll() {
     try { out[key] = await loadImg(a.src + '?v=' + (params.get('v') || '1')); used[key] = 'file'; }
     catch { if (PLACEHOLDERS[key]) { out[key] = await loadImg(PLACEHOLDERS[key]); used[key] = 'placeholder'; } }
   }
+  out.obst = {}; for (const k in OBST) out.obst[k] = await loadImg(OBST[k].src);
+  out.pick = {}; for (const k in PICK) out.pick[k] = await loadImg(PICK[k]);
   window.__assetsUsed = used;
   return out;
 }
@@ -109,13 +128,13 @@ class Game {
     this.floorOrig = img.floor; this.setLook(params.get('floor') || DEFAULT_LOOK); this.botImgs = [tintCar(img.car, 150), tintCar(img.car, -115)]; this.grass = makeGrass();
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
     this.st = { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 };
-    this.cam = { x: 0, z: START_Z }; this.dust = []; this.sparks = []; this.skids = []; this.nitro = 1; this.boostK = 0; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.oilDir = 1; this.item = null; this._fp = false; this.shots = []; this.oils = []; this.padInfo = null; this.bots = [0, 1].map((i) => ({ x: i ? 24 : -24, z: i ? -8 : 6, h: i ? 2 : 1, vx: 0, vz: 0, spin: 0, slow: 0, dir: 1, img: this.botImgs[i], wp: null, wpT: 0, stuck: 0 })); this.bots.forEach((b) => this.pickWp(b)); this.hitPt = null; this.shake = 0; this.t0 = performance.now();
+    this.cam = { x: 0, z: START_Z }; this.dust = []; this.sparks = []; this.rings = []; this._sh = new Map(); this.skids = []; this.nitro = 1; this.boostK = 0; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.oilDir = 1; this.item = null; this._fp = false; this.shots = []; this.oils = []; this.padInfo = null; this.bots = [0, 1].map((i) => ({ x: i ? 24 : -24, z: i ? -8 : 6, h: i ? 2 : 1, vx: 0, vz: 0, spin: 0, slow: 0, dir: 1, img: this.botImgs[i], wp: null, wpT: 0, stuck: 0 })); this.bots.forEach((b) => this.pickWp(b)); this.hitPt = null; this.shake = 0; this.t0 = performance.now();
     const O = (type, x, z, r, extra = {}) => ({ type, x, z, r, wob: 0, ...extra });
     this.obs = [];
     this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now(); this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
-  reset() { Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.item = null; this.shots = []; this.oils = []; for (const o of this.obs) o.wob = 0; }
+  reset() { Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.item = null; this.shots = []; this.oils = []; this.rings = []; for (const o of this.obs) o.wob = 0; }
   resize() {
     const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.W = W; this.H = H; this.dpr = dpr;
@@ -136,6 +155,19 @@ class Game {
       if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.001, nx = dx / d, nz = dz / d, vn = c.vx * nx + c.vz * nz; c.x += nx * (rr - d); c.z += nz * (rr - d); if (vn < 0) { hit = Math.max(hit, -vn); pt = { x: ox - nx * k.r, z: oz - nz * k.r }; c.vx -= 1.4 * vn * nx; c.vz -= 1.4 * vn * nz; } } }
     return { hit, pt };
   }
+  silhouette(im) {
+    let c = this._sh.get(im); if (c) return c;
+    let cur = document.createElement('canvas'); cur.width = im.width; cur.height = im.height; let g = cur.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#14083a'; g.fillRect(0, 0, cur.width, cur.height);
+    for (let i = 0; i < 3; i++) { const n = document.createElement('canvas'); n.width = Math.max(4, cur.width >> 1); n.height = Math.max(4, cur.height >> 1); const gg = n.getContext('2d'); gg.imageSmoothingQuality = 'high'; gg.drawImage(cur, 0, 0, n.width, n.height); cur = n; }
+    this._sh.set(im, cur); return cur;
+  }
+  shadowCar(x, z, hd, im) {
+    // soft real-time shadow: the sprite is drawn far off-screen and only its blurred canvas shadow lands on the floor
+    const a = ASSETS.car, g = this.g, S = this.S, k = (S / a.ppm) * (a.scale || 1) * CS, w = im.width * k, h = im.height * k, B = 4000, d = this.dpr;
+    g.save(); g.translate(this.px(x) - B, this.py(z)); g.scale(1, K); g.rotate(-hd);
+    g.shadowColor = 'rgba(25,8,60,0.5)'; g.shadowBlur = Math.max(6, S * 0.5) * d; g.shadowOffsetX = (B + 0.5 * CS * S) * d; g.shadowOffsetY = 0.75 * CS * S * K * d;
+    g.drawImage(im, -w * a.ax, -h * a.ay, w, h); g.restore();
+  }
   setLook(name) { this.look = name; this.floor = floorLook(this.floorOrig, name); }
   pickWp(b) {
     for (let n = 0; n < 40; n++) {
@@ -144,7 +176,7 @@ class Game {
     }
     b.wp = { x: 0, z: 0 }; b.wpT = 0;
   }
-  splat(x, z, c, n = 14) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 9; this.sparks.push({ x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1, c }); } if (this.sparks.length > 160) this.sparks.splice(0, this.sparks.length - 160); }
+  splat(x, z, c, n = 14) { this.rings.push({ x, z, life: 1, k: 0.4, c }); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 9; this.sparks.push({ x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1, c }); } if (this.sparks.length > 160) this.sparks.splice(0, this.sparks.length - 160); }
   toast(t) { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.style.opacity = 1; clearTimeout(this._tt); this._tt = setTimeout(() => { e.style.opacity = 0; }, 1400); }
   fire() {
     const st = this.st; if (!this.item) return; const fx = Math.sin(st.h), fz = Math.cos(st.h);
@@ -206,12 +238,15 @@ class Game {
     let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
     const boosting = (keys.boost || this.nitroBoost > 0) && (this.nitro > 0.02 || this.nitroBoost > 0) && vf > -2; this.boostK += ((boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 8);
     this.nitro = Math.max(0, Math.min(1, this.nitro + (boosting && this.nitroBoost <= 0 ? -0.22 : boosting ? 0 : 0.12) * dt));
+    let kt = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    if (stick.on) { if (stick.mag > 0.12) { let df = Math.atan2(stick.x, stick.y) - st.h; df = Math.atan2(Math.sin(df), Math.cos(df)); kt = Math.max(-1, Math.min(1, df * 2.6)); } keys.gas = stick.mag > 0.2; keys.brake = false; } else if (this.touchGas) keys.gas = false;
+    this.touchGas = stick.on;
     const accelK = 1 + this.boostK * 0.9, maxK = 1 + this.boostK * 0.35;
     if (keys.gas || boosting) vf += (vf < 0 ? BRAKE : ACCEL * accelK * (1 - Math.max(0, vf) / (MAX_SPEED * maxK * 1.08))) * dt;
     else if (keys.brake) vf -= (vf > 0.5 ? BRAKE : ACCEL * 0.6) * dt;
     vf = Math.max(vf, -MAX_SPEED * 0.35); vf *= Math.exp(-(keys.gas ? DRAG * 0.6 : DRAG * 1.4) * dt);
     if (!keys.gas && !keys.brake && Math.abs(vf) < 0.4) vf = 0;
-    const target = this.oilT > 0 ? this.oilDir * 1.6 : (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    const target = this.oilT > 0 ? this.oilDir * 1.6 : kt;
     st.steer += (target - st.steer) * Math.min(1, dt * 9);
     const speedK = this.oilT > 0 ? 1 : Math.min(1, Math.abs(vf) / 7) * (vf < 0 ? -1 : 1), hb = keys.hand;
     const yawT = st.steer * MAX_YAW * speedK * (hb ? 1.35 : 1) * (1 - Math.min(0.35, Math.abs(vf) / MAX_SPEED * 0.3));
@@ -234,13 +269,19 @@ class Game {
     if (hit > 6) { this.shake = Math.min(1, hit / 22); this.spark(this.hitPt || { x: st.x, z: st.z }, Math.min(1, hit / 18)); }
     st.slip = Math.abs(vl); this.vf = vf;
     if ((Math.abs(vl) > 3.0 || (keys.brake && vf > 10)) && Math.hypot(st.vx, st.vz) > 5) for (const sd of [-0.75, 0.75]) { this.skids.push({ x: st.x - nfx * 1.25 * CS + nrx * sd * CS, z: st.z - nfz * 1.25 * CS + nrz * sd * CS, a: 1 }); if (this.skids.length > 700) this.skids.shift(); }
-    if ((Math.abs(vl) > 3.2 || (keys.brake && vf > 8)) && Math.hypot(st.vx, st.vz) > 6 && Math.random() < dt * 33) {
+    if ((Math.abs(vl) > 3.2 || (keys.brake && vf > 8)) && Math.hypot(st.vx, st.vz) > 6 && Math.random() < dt * 70) {
       const side = (Math.random() < 0.5 ? -1 : 1) * 0.95;
       this.dust.push({ x: st.x - nfx * 1.2 * CS + nrx * side * CS, z: st.z - nfz * 1.2 * CS + nrz * side * CS, y: 0.2, vx: -st.vx * 0.1 + (Math.random() - 0.5), vz: -st.vz * 0.1 + (Math.random() - 0.5), life: 1, r: 0.5 + Math.min(1.2, Math.abs(vl) / 7) * 0.5 });
-      if (this.dust.length > 60) this.dust.shift();
+      if (this.dust.length > 120) this.dust.shift();
     }
+    if (this.boostK > 0.35 && Math.random() < dt * 110) for (const sx of [-0.55, 0.55]) this.sparks.push({ x: st.x - nfx * 2.1 * CS + nrx * sx * CS, z: st.z - nfz * 2.1 * CS + nrz * sx * CS, vx: -st.vx * 0.25 - nfx * 9 + (Math.random() - 0.5) * 3, vz: -st.vz * 0.25 - nfz * 9 + (Math.random() - 0.5) * 3, life: 0.65, c: `rgb(255,${130 + Math.random() * 100 | 0},40)` });
   }
-  spark(p, k) { for (let i = 0; i < 6 + k * 10; i++) { const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9 * (0.5 + k); this.sparks.push({ x: p.x, z: p.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1 }); } if (this.sparks.length > 90) this.sparks.splice(0, this.sparks.length - 90); }
+  spark(p, k) {
+    this.rings.push({ x: p.x, z: p.z, life: 1, k });
+    for (let i = 0; i < 5; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 8 * (0.5 + k); this.sparks.push({ x: p.x, z: p.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1, c: i % 2 ? 'rgb(255,240,210)' : 'rgb(255,190,110)' }); }
+    this._spark(p, k);
+  }
+  _spark(p, k) { for (let i = 0; i < 6 + k * 10; i++) { const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9 * (0.5 + k); this.sparks.push({ x: p.x, z: p.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1 }); } if (this.sparks.length > 90) this.sparks.splice(0, this.sparks.length - 90); }
   /* boost flame, drawn in the car's own (rotated) space; the car's rear is the top of the sprite */
   flame(S) {
     const g = this.g, k = this.boostK; if (k < 0.03) return;
@@ -278,25 +319,38 @@ class Game {
   py(z) { return (z - this.cam.z) * this.S * K + this.H / 2; }
   shadow(x, z, r, alpha = 0.28, ry = r, rot = 0) { const g = this.g; g.fillStyle = `rgba(20,10,60,${alpha})`; g.beginPath(); g.ellipse(this.px(x) + r * this.S * 0.12, this.py(z) + r * this.S * K * 0.08, r * this.S, ry * this.S * K, rot, 0, Math.PI * 2); g.fill(); }
   draw(dt) {
+    const S0 = this.S; if (!params.has('overview')) this.S = S0 * (1 - 0.08 * this.boostK);
     const g = this.g, S = this.S, st = this.st, W = this.W, H = this.H;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     // camera: follow with look-ahead along the direction of travel, smooth
     const spdN = Math.min(1, Math.hypot(st.vx, st.vz) / MAX_SPEED);
     const tx = st.x + Math.sin(st.h) * (1.5 + spdN * 4), tz = st.z + Math.cos(st.h) * (1.5 + spdN * 4);
     if (params.has('overview')) { this.cam.x = 0; this.cam.z = 0; } else this.cam.x += (tx - this.cam.x) * (1 - Math.exp(-dt * 4)); if (!params.has('overview')) this.cam.z += (tz - this.cam.z) * (1 - Math.exp(-dt * 4));
-    this.shake *= Math.exp(-dt * 7);
-    const shx = (Math.random() - 0.5) * this.shake * 10, shy = (Math.random() - 0.5) * this.shake * 8;
-    g.save(); g.translate(shx, shy);
+    this.shake *= Math.exp(-dt * 6);
+    const sk = this.shake + this.boostK * 0.12, shx = (Math.random() - 0.5) * sk * 18, shy = (Math.random() - 0.5) * sk * 14;
+    g.save(); g.translate(W / 2 + shx, H / 2 + shy); g.rotate((Math.random() - 0.5) * sk * 0.035); g.translate(-W / 2, -H / 2);
     // grass (tiled in screen space, moves with the camera so it never shows an edge)
     g.save(); g.translate(-(this.cam.x * S) % 256, -(this.cam.z * S * K) % 256); g.fillStyle = this.grassPat; g.fillRect(-256, -256, W + 512, H + 512); g.restore();
     // floor, squashed by K
     g.save(); g.translate(this.px(0), this.py(0)); g.scale(S * FLOOR_M / this.floor.width, S * K * FLOOR_M / this.floor.height);
     g.imageSmoothingQuality = 'high'; g.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2); g.restore();
+    for (const p of PROPS) { // soft shadow first, then the sprite
+      const im = this.img.obst[p.type], w = im.width * p.sc * this.S, h = im.height * p.sc * this.S, B = 4000, d = this.dpr;
+      g.save(); g.translate(this.px(p.x) - B, this.py(p.z)); g.scale(1, K); g.rotate(p.rot);
+      g.shadowColor = 'rgba(40,15,50,0.42)'; g.shadowBlur = Math.max(6, this.S * 0.55) * d; g.shadowOffsetX = (B + 0.5 * this.S) * d; g.shadowOffsetY = 0.8 * this.S * K * d;
+      g.drawImage(im, -w / 2, -h * p.ay, w, h); g.restore();
+    }
+    for (const p of PROPS) { const im = this.img.obst[p.type], w = im.width * p.sc * this.S, h = im.height * p.sc * this.S; g.save(); g.translate(this.px(p.x), this.py(p.z)); g.scale(1, K); g.rotate(p.rot); g.imageSmoothingQuality = 'high'; g.drawImage(im, -w / 2, -h * p.ay, w, h); g.restore(); }
     // power-up pickups on the pads
-    { const tt = performance.now() / 1000; for (const p of PADS) { if (p.t > 0) continue; const bob = Math.sin(tt * 3 + p.x) * 0.18, rr = (1.5 + bob * 0.4) * S; g.save(); g.translate(this.px(p.x), this.py(p.z)); g.scale(1, K);
-        g.shadowColor = p.c; g.shadowBlur = 18; g.fillStyle = p.c; g.beginPath(); g.arc(0, 0, rr, 0, 6.283); g.fill(); g.shadowBlur = 0;
-        g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(-rr * 0.25, -rr * 0.28, rr * 0.4, 0, 6.283); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 0.16 * S; g.beginPath(); g.arc(0, 0, rr, 0, 6.283); g.stroke();
-        g.fillStyle = '#2a1a6a'; g.font = `900 ${rr * 0.95}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.icon, 0, rr * 0.05); g.restore(); } }
+    { const tt = performance.now() / 1000; for (const p of PADS) { const bob = Math.sin(tt * 3 + p.x), R = 1.9 * S; g.save(); g.translate(this.px(p.x), this.py(p.z)); g.scale(1, K);
+        // glass pad (drawn in code): soft glow, translucent dish, bright rim
+        const gl = g.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 1.5); gl.addColorStop(0, p.c + 'aa'); gl.addColorStop(1, p.c + '00'); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, R * 1.5, 0, 6.283); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(0, 0, R * 1.12, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 0.14 * S; g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.07 * S; g.beginPath(); g.arc(0, 0, R * 1.0, 0, 6.283); g.stroke();
+        if (p.t <= 0) { const im = this.img.pick[p.type], rr = R * (1 + 0.04 * bob), up = (0.35 + 0.12 * bob) * S;
+          g.fillStyle = 'rgba(30,10,50,.3)'; g.beginPath(); g.ellipse(0.2 * S, 0.2 * S, rr * 0.9, rr * 0.9, 0, 0, 6.283); g.fill();
+          g.drawImage(im, -rr, -rr - up, 2 * rr, 2 * rr); }
+        g.restore(); } }
     // oil puddles
     for (const o of this.oils) { g.save(); g.translate(this.px(o.x), this.py(o.z)); g.scale(1, K); g.globalAlpha = Math.min(1, o.life / 2) * 0.85; const gr = g.createRadialGradient(-o.r * S * 0.25, -o.r * S * 0.25, 2, 0, 0, o.r * S); gr.addColorStop(0, '#6a4aa0'); gr.addColorStop(0.5, '#2c1a4e'); gr.addColorStop(1, '#170d2b'); g.fillStyle = gr; g.beginPath(); for (let i = 0; i <= 24; i++) { const an = i / 24 * 6.283, rr = o.r * S * (1 + 0.1 * Math.sin(an * 3 + o.x)); g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-o.r * S * 0.3, -o.r * S * 0.3, o.r * S * 0.22, o.r * S * 0.1, -0.6, 0, 6.283); g.fill(); g.restore(); }
     if (params.has('colliders')) { g.strokeStyle = 'red'; g.lineWidth = 2; for (const c of COLS) { for (const [x, z] of [[c.x, c.z], [c.x2, c.z2]]) { g.beginPath(); g.ellipse(this.px(x), this.py(z), c.r * S, c.r * S * K, 0, 0, 6.283); g.stroke(); } g.beginPath(); g.moveTo(this.px(c.x), this.py(c.z)); g.lineTo(this.px(c.x2), this.py(c.z2)); g.stroke(); }
@@ -304,17 +358,18 @@ class Game {
     for (const s2 of this.skids) { s2.a -= dt * 0.06; }
     this.skids = this.skids.filter((s2) => s2.a > 0);
     g.fillStyle = 'rgba(15,15,50,1)';
-    for (const s2 of this.skids) { g.globalAlpha = Math.min(0.4, s2.a * 0.4); g.beginPath(); g.ellipse(this.px(s2.x), this.py(s2.z), 0.17 * S, 0.17 * S * K, 0, 0, Math.PI * 2); g.fill(); }
+    for (const s2 of this.skids) { g.globalAlpha = Math.min(0.4, s2.a * 0.4); g.beginPath(); g.ellipse(this.px(s2.x), this.py(s2.z), 0.24 * CS * S, 0.24 * CS * S * K, 0, 0, Math.PI * 2); g.fill(); }
     g.globalAlpha = 1;
     // y-sorted sprites
     const list = this.obs.map((o) => ({ z: o.z, o })); list.push({ z: st.z, car: true }); for (const b of this.bots) list.push({ z: b.z, bot: b }); list.sort((a, b) => a.z - b.z);
     for (const it of list) {
       if (it.car) {
-        this.shadow(st.x + 0.25, st.z + 0.25, 0.95 * CS, 0.28, 2.0 * CS, -st.h);
+        if (this.boostK > 0.03) { const k = this.boostK, fx = Math.sin(st.h), fz = Math.cos(st.h); g.save(); g.globalCompositeOperation = 'lighter'; for (const [ox, oz, rad, al] of [[0, 0, 3.2, 0.32], [-fx * 2.3 * CS, -fz * 2.3 * CS, 3.8, 0.5]]) { const cx = this.px(st.x + ox), cy = this.py(st.z + oz), R = rad * CS * S * 0.62, gr = g.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, `rgba(255,190,70,${al * k})`); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, R, R * K, 0, 0, 6.283); g.fill(); } g.restore(); }
+        this.shadowCar(st.x, st.z, st.h, this.img.car);
         this.drawSprite('car', st.x, st.z, st.h);
         if (this.shield > 0 && (this.shield > 1.5 || Math.sin(performance.now() * 0.03) > 0)) { const R = CAR_R * 1.75 * S; g.save(); g.translate(this.px(st.x), this.py(st.z)); g.scale(1, K); const gr = g.createRadialGradient(0, 0, R * 0.4, 0, 0, R); gr.addColorStop(0, 'rgba(120,210,255,.08)'); gr.addColorStop(1, 'rgba(120,210,255,.45)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * (1 + Math.sin(performance.now() * 0.008) * 0.03), 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 0.14 * S; g.stroke(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(-R * 0.4, -R * 0.45, R * 0.18, R * 0.09, -0.7, 0, 6.283); g.fill(); g.restore(); }
       } else if (it.bot) {
-        const b = it.bot; this.shadow(b.x + 0.25, b.z + 0.25, 0.95 * CS, 0.28, 2.0 * CS, -b.h); this.drawSprite('car', b.x, b.z, b.h, b.img);
+        const b = it.bot; this.shadowCar(b.x, b.z, b.h, b.img); this.drawSprite('car', b.x, b.z, b.h, b.img);
         if (b.slow > 0) { g.save(); g.translate(this.px(b.x), this.py(b.z)); g.scale(1, K); g.fillStyle = 'rgba(255,110,200,.35)'; g.beginPath(); g.arc(0, 0, CAR_R * 1.3 * S, 0, 6.283); g.fill(); g.restore(); }
         if (b.spin > 0) { const tt = performance.now() / 150; g.fillStyle = '#ffe14d'; for (let i = 0; i < 3; i++) { const an = tt + i * 2.09; g.beginPath(); g.arc(this.px(b.x) + Math.cos(an) * 1.8 * S, this.py(b.z) - 2.2 * S + Math.sin(an) * 0.5 * S, 0.35 * S, 0, 6.283); g.fill(); } }
       } else {
@@ -325,18 +380,26 @@ class Game {
         this.drawSprite(o.type, o.x, o.z, 0); g.restore();
       }
     }
-    for (const sh of this.shots) { g.save(); g.shadowColor = '#ff4de1'; g.shadowBlur = 16; g.fillStyle = '#ff7ad9'; g.beginPath(); g.arc(this.px(sh.x), this.py(sh.z) - 0.9 * S, 0.8 * S, 0, 6.283); g.fill(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(this.px(sh.x) - 0.25 * S, this.py(sh.z) - 1.15 * S, 0.25 * S, 0, 6.283); g.fill(); g.restore(); }
-    for (const d of this.dust) { d.life -= dt * 1.5; d.x += d.vx * dt; d.z += d.vz * dt; d.y += dt * 0.9; d.r *= 1 + dt * 1.2; }
+    for (const sh of this.shots) { g.fillStyle = 'rgba(20,10,50,.28)'; g.beginPath(); g.ellipse(this.px(sh.x) + 0.3 * S, this.py(sh.z) + 0.15 * S, 0.8 * S, 0.5 * S * K, 0, 0, 6.283); g.fill(); g.save(); g.shadowColor = '#ff4de1'; g.shadowBlur = 16; g.fillStyle = '#ff7ad9'; g.beginPath(); g.arc(this.px(sh.x), this.py(sh.z) - 0.9 * S, 0.8 * S, 0, 6.283); g.fill(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(this.px(sh.x) - 0.25 * S, this.py(sh.z) - 1.15 * S, 0.25 * S, 0, 6.283); g.fill(); g.restore(); }
+    for (const d of this.dust) { d.life -= dt * 0.85; d.x += d.vx * dt; d.z += d.vz * dt; d.y += dt * 0.9; d.r *= 1 + dt * 1.5; }
     this.dust = this.dust.filter((d) => d.life > 0);
-    for (const d of this.dust) { g.fillStyle = `rgba(235,238,255,${d.life * 0.38})`; g.beginPath(); g.arc(this.px(d.x), this.py(d.z) - d.y * S * 0.66, d.r * S * 0.5, 0, Math.PI * 2); g.fill(); }
+    for (const d of this.dust) { const cx = this.px(d.x), cy = this.py(d.z) - d.y * S * 0.66, R = d.r * S * 1.05, al = d.life * Math.min(1, (1 - d.life) * 7 + 0.25) * 0.5, gr = g.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, `rgba(250,250,255,${al})`); gr.addColorStop(0.6, `rgba(238,240,255,${al * 0.55})`); gr.addColorStop(1, 'rgba(235,238,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.fill(); }
     g.save(); g.globalCompositeOperation = 'lighter';
     for (const p of this.sparks) { p.life -= dt * 2.4; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 2; p.vz *= 1 - dt * 2; }
     this.sparks = this.sparks.filter((p) => p.life > 0);
     for (const p of this.sparks) { g.globalAlpha = p.c ? Math.max(0, p.life) : 1; g.strokeStyle = p.c || `rgba(255,${180 + 60 * p.life | 0},60,${p.life})`; g.lineWidth = Math.max(1.5, 0.12 * S * p.life); g.beginPath(); g.moveTo(this.px(p.x), this.py(p.z)); g.lineTo(this.px(p.x - p.vx * 0.04), this.py(p.z - p.vz * 0.04)); g.stroke(); }
+    for (const r of this.rings) { r.life -= dt * 2.6; } this.rings = this.rings.filter((r) => r.life > 0);
+    for (const r of this.rings) { const rad = (0.6 + (1 - r.life) * (2.2 + 3.6 * r.k)) * S; g.globalAlpha = Math.max(0, r.life) * 0.9; g.strokeStyle = r.c || 'rgb(255,238,195)'; g.lineWidth = Math.max(1.5, 0.4 * S * r.life); g.beginPath(); g.ellipse(this.px(r.x), this.py(r.z), rad, rad * K, 0, 0, 6.283); g.stroke(); if (r.life > 0.7) { g.fillStyle = r.c || 'rgb(255,250,225)'; g.globalAlpha = (r.life - 0.7) * 2.2; g.beginPath(); g.ellipse(this.px(r.x), this.py(r.z), rad * 0.7, rad * 0.7 * K, 0, 0, 6.283); g.fill(); } }
     g.globalAlpha = 1; g.restore();
     g.restore();
-    const itEl = document.getElementById('item'); if (itEl) { itEl.textContent = this.item ? (this.item.type === 'jelly' ? 'Jelly cannon x' : 'Oil slick x') + this.item.ammo + '  [F]' : (this.shield > 0 ? 'Shield ' + this.shield.toFixed(0) + 's' : ''); itEl.style.display = itEl.textContent ? 'block' : 'none'; }
-    const fb = document.getElementById('firebtn'); if (fb) fb.style.opacity = this.item ? 1 : 0.35;
+    this.S = S0;
+    if (this.boostK > 0.04) { const k = this.boostK, cx = W / 2, cy = H / 2, t = performance.now() / 1000; g.save(); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const vg = g.createRadialGradient(cx, cy, Math.min(W, H) * 0.35, cx, cy, Math.hypot(W, H) * 0.55); vg.addColorStop(0, 'rgba(255,140,30,0)'); vg.addColorStop(1, `rgba(255,120,20,${0.3 * k})`); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(255,235,200,${0.2 * k})`; g.lineWidth = 2; g.lineCap = 'round';
+      for (let i = 0; i < 22; i++) { const an = i / 22 * 6.283 + Math.sin(i * 12.9) * 0.2, f = (t * 2.4 + i * 0.37) % 1, r1 = (0.42 + f * 0.55) * Math.min(W, H), r2 = r1 + 0.16 * Math.min(W, H) * k; g.beginPath(); g.moveTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1 * 0.8); g.lineTo(cx + Math.cos(an) * r2, cy + Math.sin(an) * r2 * 0.8); g.stroke(); }
+      g.restore(); }
+    const itEl = document.getElementById('item'); if (itEl) { itEl.textContent = this.item ? (this.item.type === 'jelly' ? 'Jelly cannon x' : 'Oil slick x') + this.item.ammo : (this.shield > 0 ? 'Shield ' + this.shield.toFixed(0) + 's' : ''); itEl.style.display = itEl.textContent ? 'block' : 'none'; }
+    const fb = document.getElementById('firebtn'); if (fb) fb.style.opacity = this.item ? 1 : 0.5;
     document.getElementById('speed').firstChild.nodeValue = Math.round(Math.hypot(st.vx, st.vz) * 3.6); const nb = document.getElementById('nitro'); if (nb) nb.style.width = (this.nitro * 100).toFixed(0) + '%';
   }
   loop(now) {
