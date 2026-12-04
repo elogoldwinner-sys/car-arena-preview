@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<meta name="mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /><meta name="theme-color" content="#1b1446" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>LingoBite Car Arena (prototype)</title>
 <style>
@@ -64,11 +65,15 @@
   #qmsg { min-height: 24px; margin-top: 12px; text-align: center; font-weight: 900; font-size: 17px; color: #fff; background: #5b3fd6; border-radius: 12px; padding: 4px 8px; } #qmsg:empty { visibility: hidden; }
   #opts { position: fixed; top: 106px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; } #opts a { padding: 5px 10px; border-radius: 12px; background: rgba(30,20,90,.6); color: #fff; font: 700 12px system-ui, sans-serif; text-decoration: none; }
   @media (max-width: 520px) { #qtext { font-size: 19px; } .qopt { font-size: 17px; } }
+  #fsbtn { border: 0; border-radius: 14px; padding: 6px 11px; font-size: 16px; font-weight: 800; background: rgba(255,255,255,.92); color: #2a1f78; touch-action: manipulation; }
+  body.standalone #fsbtn { display: none; }
+  @media (max-height: 460px) { #quiz { padding-top: 8px; } #qcard { padding: 10px 12px 12px; } #qtop { margin-bottom: 6px; } #qtext { font-size: 16px; margin-bottom: 8px; } .qopt { min-height: 44px; padding: 8px 6px; font-size: 16px; border-width: 2px; } #qopts { gap: 8px; } #qmsg { margin-top: 8px; min-height: 20px; font-size: 15px; } }
+  #hud { align-items: flex-start; } #toast { box-sizing: border-box; padding: 0 130px 0 24px; font-size: 20px; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena &middot; 2.5D prototype</div><button id="reset">Reset</button></div></div>
+<div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
 <div id="queue"></div><div id="shieldtag"></div><div id="toast"></div>
 <div id="quiz"><div id="qcard"><div id="qtop"><span>QUESTION</span><div id="qtrack"><div id="qbar"></div></div></div><div id="qtext"></div><div id="qopts"></div><div id="qmsg"></div></div></div>
