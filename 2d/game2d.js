@@ -72,7 +72,7 @@ const ASSETS = {
 const MAX_SPEED = 30, ACCEL = 26, BRAKE = 46, GRIP = 7.5, GRIP_HAND = 1.6, DRAG = 0.55, MAX_YAW = 2.35, CS = 1.6, CAR_R = 1.35 * CS;
 const params = new URLSearchParams(location.search);
 const POINT = params.get('ctrl') !== 'classic';   // default: point-to-go. ?ctrl=classic keeps the old steering for comparison
-const SPLIT = params.get('ctrl') === 'split';   // ?ctrl=split: upper half of the stick = forward + steer, lower half = reverse + steer
+const SPLIT = params.get('ctrl') !== 'point' && params.get('ctrl') !== 'classic';   // default: split (upper stick half = forward + steer, lower = reverse). ?ctrl=point or ?ctrl=classic for the others
 if (POINT) document.body.classList.add('point');
 if (SPLIT) document.body.classList.add('split');
 const keys = { left: false, right: false, gas: false, brake: false, hand: false, boost: false, fire: false };
