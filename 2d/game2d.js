@@ -71,11 +71,13 @@ const ASSETS = {
 
 const MAX_SPEED = 30, ACCEL = 26, BRAKE = 46, GRIP = 7.5, GRIP_HAND = 1.6, DRAG = 0.55, MAX_YAW = 2.35, CS = 1.6, CAR_R = 1.35 * CS;
 const params = new URLSearchParams(location.search);
+const POINT = params.get('ctrl') !== 'classic';   // default: point-to-go. ?ctrl=classic keeps the old steering for comparison
+if (POINT) document.body.classList.add('point');
 const keys = { left: false, right: false, gas: false, brake: false, hand: false, boost: false, fire: false };
 
 /* ---------- input ---------- */
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ShiftLeft: 'boost', ShiftRight: 'boost', KeyF: 'fire', KeyE: 'fire', Enter: 'fire' };
-addEventListener('keydown', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyQ') { reverse = !reverse; const rb = document.getElementById('revbtn'); if (rb) rb.classList.toggle('on', reverse); } if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || params.has('touch')) document.body.classList.add('touch');
@@ -284,6 +286,28 @@ class Game {
         if (vrel < 0) { const j = -1.5 * vrel * 0.5, sk = this.shield > 0 ? 1.6 : 1; st.vx += nx * j * sk; st.vz += nz * j * sk; b.vx -= nx * j; b.vz -= nz * j; if (-vrel > 6) { this.shake = Math.min(1, -vrel / 20); this.splat((st.x + b.x) / 2, (st.z + b.z) / 2, 'rgb(255,200,80)', 8); } } }
     }
   }
+  /* point-to-go: the stick (or the arrow keys / WASD) gives a world direction. The car turns toward it by itself (turn rate limited and
+     slower at speed, so it cannot spin out), throttles by itself, brakes when released, slides a little on sharp turns, and backs
+     off by itself when it is pushed against something. R / Q = manual reverse (the rear points toward the stick). */
+  pointInput(st, vf, dt) {
+    let dx = 0, dz = 0, mag = 0;
+    if (stick.on) { dx = stick.x; dz = stick.y; mag = Math.min(1, Math.hypot(dx, dz)); }
+    else { dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); dz = (keys.brake ? 1 : 0) - (keys.gas ? 1 : 0); mag = dx || dz ? 1 : 0; }
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    const act = mag > 0.15, sp = Math.hypot(st.vx, st.vz); let tv = 0, yawT = 0, drift = false;
+    if (this.autoRev > 0) this.autoRev -= dt;
+    if (act) {
+      const th = Math.atan2(dx, dz), man = reverse, back = man || this.autoRev > 0, headT = man ? th + Math.PI : th;
+      const e = Math.atan2(Math.sin(headT - st.h), Math.cos(headT - st.h)), a = Math.abs(e);
+      const wmax = 5.2 - 3.0 * Math.min(1, sp / MAX_SPEED), pivot = 0.45 + 0.55 * Math.min(1, sp / 6);
+      yawT = Math.max(-wmax, Math.min(wmax, e * 5)) * pivot;
+      const sc = Math.max(0, Math.min(1, (mag - 0.15) / 0.5)), align = a < 0.5 ? 1 : Math.max(0.3, 1 - (a - 0.5) / 2.2);
+      if (back) tv = -9 * (man ? 0.5 + 0.5 * sc : 1) * (man ? align : 1); else tv = MAX_SPEED * (0.3 + 0.7 * sc) * align;
+      if (!back && tv > 8 && sp < 2.5) { this.blockT = (this.blockT || 0) + dt; if (this.blockT > 0.5) { this.autoRev = 0.8; this.blockT = 0; } } else this.blockT = 0;
+      drift = !back && a > 1.0 && sp > 15;
+    } else this.blockT = 0;
+    return { act, tv, yawT, drift };
+  }
   physics_unused() {}
   physics(dt) {
     const st = this.st, fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
@@ -291,19 +315,27 @@ class Game {
     const boosting = (keys.boost || this.nitroBoost > 0) && (this.nitro > 0.02 || this.nitroBoost > 0) && vf > -2; this.boostK += ((boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 8);
     this.nitro = Math.max(0, Math.min(1, this.nitro + (boosting && this.nitroBoost <= 0 ? -0.22 : boosting ? 0 : 0.12) * dt));
     let kt = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    if (stick.on) { if (stick.mag > 0.12) { let df = Math.atan2(stick.x, stick.y) - st.h + (reverse ? Math.PI : 0); df = Math.atan2(Math.sin(df), Math.cos(df)); kt = Math.max(-1, Math.min(1, df * 2.6)) * (reverse ? -1 : 1); } keys.gas = !reverse && stick.mag > 0.2; keys.brake = reverse && stick.mag > 0.2; } else if (this.touchGas) keys.gas = false;
+    if (!POINT && stick.on) { if (stick.mag > 0.12) { let df = Math.atan2(stick.x, stick.y) - st.h + (reverse ? Math.PI : 0); df = Math.atan2(Math.sin(df), Math.cos(df)); kt = Math.max(-1, Math.min(1, df * 2.6)) * (reverse ? -1 : 1); } keys.gas = !reverse && stick.mag > 0.2; keys.brake = reverse && stick.mag > 0.2; } else if (!POINT && this.touchGas) keys.gas = false;
     this.touchGas = stick.on;
     const accelK = 1 + this.boostK * 0.9, maxK = 1 + this.boostK * 0.35;
+    let hb = keys.hand, pm = null;
+    if (POINT) {
+      pm = this.pointInput(st, vf, dt); let tv = pm.tv * (1 + this.boostK * 0.35); if (boosting && !pm.act) tv = MAX_SPEED * maxK;
+      const d = tv - vf; if (d > 0) vf += Math.min(d, (vf < 0 ? BRAKE : ACCEL * accelK) * dt); else vf += Math.max(d, -(tv < 0 ? ACCEL * 0.9 : BRAKE * (pm.act ? 0.6 : 0.8)) * dt);
+      vf = Math.max(vf, -MAX_SPEED * 0.35); if (!pm.act && !boosting && Math.abs(vf) < 0.4) vf = 0; hb = hb || pm.drift;
+      st.steer = pm.yawT / MAX_YAW; st.yaw += (pm.yawT - st.yaw) * Math.min(1, dt * 12); st.h += st.yaw * dt;
+    } else {
     if (keys.gas || boosting) vf += (vf < 0 ? BRAKE : ACCEL * accelK * (1 - Math.max(0, vf) / (MAX_SPEED * maxK * 1.08))) * dt;
     else if (keys.brake) vf -= (vf > 0.5 ? BRAKE : ACCEL * 0.6) * dt;
     vf = Math.max(vf, -MAX_SPEED * 0.35); vf *= Math.exp(-(keys.gas ? DRAG * 0.6 : DRAG * 1.4) * dt);
     if (!keys.gas && !keys.brake && Math.abs(vf) < 0.4) vf = 0;
     const target = this.oilT > 0 ? this.oilDir * 1.6 : kt;
     st.steer += (target - st.steer) * Math.min(1, dt * 9);
-    const speedK = this.oilT > 0 ? 1 : Math.min(1, Math.abs(vf) / 7) * (vf < 0 ? -1 : 1), hb = keys.hand;
+    const speedK = this.oilT > 0 ? 1 : Math.min(1, Math.abs(vf) / 7) * (vf < 0 ? -1 : 1); hb = keys.hand;
     const yawT = st.steer * MAX_YAW * speedK * (hb ? 1.35 : 1) * (1 - Math.min(0.35, Math.abs(vf) / MAX_SPEED * 0.3));
     st.yaw += (yawT - st.yaw) * Math.min(1, dt * 10); st.h += st.yaw * dt;
-    vl *= Math.exp(-(hb ? GRIP_HAND : this.oilT > 0 ? 0.35 : GRIP) * dt); if (hb) vf *= Math.exp(-0.5 * dt);
+    }
+    vl *= Math.exp(-(hb ? GRIP_HAND : this.oilT > 0 ? 0.35 : POINT ? GRIP * 1.4 : GRIP) * dt); if (hb) vf *= Math.exp(-0.5 * dt);
     const nfx = Math.sin(st.h), nfz = Math.cos(st.h), nrx = Math.cos(st.h), nrz = -Math.sin(st.h);
     const wx = vf * fx + vl * rx, wz = vf * fz + vl * rz, keep = hb ? 0.92 : 0.55;
     st.vx = wx * keep + (vf * nfx + vl * nrx) * (1 - keep); st.vz = wz * keep + (vf * nfz + vl * nrz) * (1 - keep);
