@@ -31,6 +31,10 @@ export const MAPS = {
   candy: {
     name: 'Candy Arena', look: 'orig',
     pads: [[360, 340], [890, 340], [200, 820], [1050, 820], [625, 1050], [780, 700]],
+    propsLite: [   // default: 6 obstacles + 2 boost ramps, wide lanes, clear centre. ?obst=full = the earlier busy layout below
+      ['cup_pink', 270, 290, 95, 0], ['cup_choc', 985, 290, 95, 0], ['lolli', 215, 640, 75, 0], ['lolli', 1040, 640, 75, 0], ['cookie', 330, 960, 95, 0], ['gummy', 930, 960, 90, 0],
+      ['ramp', 420, 830, 90, 0], ['ramp', 830, 540, 90, 3.14159]
+    ],
     props: [
       ['donut', 625, 215, 95, 0], ['cup_pink', 270, 285, 95, 0], ['cup_choc', 985, 285, 95, 0], ['cookie2', 400, 440, 96, 0.3], ['gummy', 850, 430, 90, 0],
       ['lolli', 230, 620, 75, 0], ['lolli', 1020, 620, 75, 0], ['cookie', 330, 960, 95, 0], ['gummy', 930, 960, 90, 0], ['cup_pink', 280, 760, 95, 0],
@@ -40,6 +44,10 @@ export const MAPS = {
   strawberry: {
     name: 'Strawberry Land', look: 'berry', grass: '#e0709a',
     pads: [[625, 270], [250, 400], [1000, 400], [330, 760], [930, 760], [625, 1055]],
+    propsLite: [
+      ['donut', 430, 215, 95, 0], ['donut', 820, 215, 95, 0], ['cookie', 215, 640, 95, 0], ['cookie', 1035, 640, 95, 0], ['cup_choc', 300, 930, 95, 0], ['cup_choc', 950, 930, 95, 0],
+      ['ramp', 625, 560, 90, 0], ['ramp', 300, 520, 90, 1.5708]
+    ],
     props: [
       ['donut', 430, 215, 95, 0], ['donut', 820, 215, 95, 0], ['cookie2', 625, 430, 96, 1.5708], ['lolli', 380, 520, 75, 0], ['lolli', 870, 520, 75, 0],
       ['cookie', 215, 640, 95, 0], ['cookie', 1035, 640, 95, 0], ['gummy', 460, 700, 90, 0], ['gummy', 790, 700, 90, 0], ['cup_choc', 230, 930, 95, 0],
