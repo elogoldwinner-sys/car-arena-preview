@@ -25,7 +25,15 @@
   .btn.bst { background: rgba(255,170,0,.5); } .btn.bst.on { background: rgba(255,210,60,.95); }
   #item { position: fixed; top: 74px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(255,90,200,.75); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
   #toast { position: fixed; top: 96px; left: 0; right: 0; text-align: center; color: #fff; font-weight: 900; font-size: 22px; text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s; pointer-events: none; }
-  #firebtn { display: none; position: fixed; right: 18px; bottom: 120px; background: rgba(255,90,200,.6); } body.touch #firebtn { display: flex; }
+  #stick { display: none; position: fixed; left: 22px; bottom: 26px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.55); touch-action: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: rgba(255,255,255,.75); box-shadow: 0 2px 10px rgba(0,0,0,.35); pointer-events: none; }
+  #acts { display: none; position: fixed; right: 0; bottom: 0; width: 240px; height: 230px; }
+  body.touch #stick, body.touch #acts { display: block; }
+  .act { position: absolute; }
+  .act.fire { width: 104px; height: 104px; right: 20px; bottom: 30px; font-size: 44px; background: rgba(255,90,200,.7); }
+  .act.bst { width: 80px; height: 80px; right: 134px; bottom: 26px; }
+  .act.drf { width: 80px; height: 80px; right: 100px; bottom: 124px; background: rgba(90,160,255,.55); font-size: 38px; } .act.drf.on { background: rgba(130,200,255,.95); }
+  @media (max-width: 520px) { #stick { width: 128px; height: 128px; left: 14px; bottom: 24px; } #knob { width: 56px; height: 56px; margin: -28px 0 0 -28px; } #acts { width: 200px; height: 200px; } .act.fire { width: 88px; height: 88px; right: 12px; bottom: 26px; } .act.bst { width: 66px; height: 66px; right: 108px; bottom: 22px; font-size: 28px; } .act.drf { width: 66px; height: 66px; right: 82px; bottom: 108px; font-size: 30px; } }
   #fps { position: fixed; top: 68px; left: 14px; color: #fff; font: 12px monospace; display: none; }
   @media (max-width: 520px) { .btn { width: 58px; height: 58px; font-size: 24px; } .pad { gap: 8px; bottom: 18px; } #left { left: 10px; } #right { right: 10px; } #hud .pill { font-size: 12px; padding: 5px 9px; } #speed { font-size: 18px; } #reset { padding: 6px 10px; font-size: 12px; } }
 </style>
@@ -35,10 +43,9 @@
 <div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena &middot; 2.5D prototype</div><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
 <div id="item"></div><div id="toast"></div>
-<div class="btn" id="firebtn" data-k="fire">&#9733;</div>
 <div id="fps"></div>
-<div class="pad" id="left"><div class="btn" data-k="left">&#9664;</div><div class="btn" data-k="right">&#9654;</div></div>
-<div class="pad" id="right"><div class="btn bst" data-k="boost">&#9889;</div><div class="btn brk" data-k="brake">&#9632;</div><div class="btn gas" data-k="gas">&#9650;</div></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="acts"><div class="btn act fire" id="firebtn" data-k="fire">&#9733;</div><div class="btn act bst" data-k="boost">&#9889;</div><div class="btn act drf" data-k="hand">&#8765;</div></div>
 <div id="hint">Arrow keys or WASD to drive &middot; Shift = boost &middot; Space = drift &middot; F = fire item &middot; R = reset</div>
 
 <script type="module" src="./game2d.js"></script>
