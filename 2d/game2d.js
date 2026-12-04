@@ -385,6 +385,7 @@ class Game {
     if (im) {
       const k = (S / a.ppm) * (a.scale || 1) * (key === 'car' ? CS : 1), w = im.width * k, h = im.height * k;
       if (a.mode === 'rotate') g.rotate(-heading);   // heading grows counter-clockwise on screen, canvas rotation is clockwise
+      if (key === 'car' && !imOv) { const ln = this.lean || 0, pt = this.pitch || 0, tt = performance.now() * 0.05; g.translate(ln * 0.16 * S * CS, 0); g.rotate(ln * 0.07); g.scale(1 + Math.abs(ln) * 0.03, 1 + pt * 0.025 + Math.sin(tt) * 0.004 * (this.spd || 0)); }   // body lean in turns, nose dip / squat, engine buzz
       if (key === 'car' && !imOv) this.flame(S * CS);
       if (key === 'car' && !imOv) { g.shadowColor = 'rgba(255,255,255,.95)'; g.shadowBlur = 9; }
       g.drawImage(im, -w * a.ax, -h * a.ay, w, h);
@@ -403,7 +404,7 @@ class Game {
   py(z) { return (z - this.cam.z) * this.S * K + this.H / 2; }
   shadow(x, z, r, alpha = 0.28, ry = r, rot = 0) { const g = this.g; g.fillStyle = `rgba(20,10,60,${alpha})`; g.beginPath(); g.ellipse(this.px(x) + r * this.S * 0.12, this.py(z) + r * this.S * K * 0.08, r * this.S, ry * this.S * K, rot, 0, Math.PI * 2); g.fill(); }
   draw(dt) {
-    const S0 = this.S; if (!params.has('overview')) this.S = S0 * (1 - 0.08 * this.boostK);
+    const S0 = this.S; if (!params.has('overview')) this.S = S0 * (1 - 0.08 * this.boostK - 0.05 * (this.spd || 0));
     const g = this.g, S = this.S, st = this.st, W = this.W, H = this.H;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     // camera: follow with look-ahead along the direction of travel, smooth
@@ -411,7 +412,9 @@ class Game {
     const tx = st.x + Math.sin(st.h) * (1.5 + spdN * 4), tz = st.z + Math.cos(st.h) * (1.5 + spdN * 4);
     if (params.has('overview')) { this.cam.x = 0; this.cam.z = 0; } else this.cam.x += (tx - this.cam.x) * (1 - Math.exp(-dt * 4)); if (!params.has('overview')) this.cam.z += (tz - this.cam.z) * (1 - Math.exp(-dt * 4));
     this.shake *= Math.exp(-dt * 6);
-    const sk = this.shake + this.boostK * 0.12, shx = (Math.random() - 0.5) * sk * 18, shy = (Math.random() - 0.5) * sk * 14;
+    { const vf = this.vf || 0, sp2 = Math.hypot(st.vx, st.vz), lt = Math.max(-1, Math.min(1, st.yaw * Math.abs(vf) / 40)), ac = (vf - (this._pvf ?? vf)) / Math.max(dt, 0.001); this._pvf = vf;
+      this.lean = (this.lean || 0) + (lt - (this.lean || 0)) * Math.min(1, dt * 7); this.pitch = (this.pitch || 0) + (Math.max(-1, Math.min(1, ac / 40)) - (this.pitch || 0)) * Math.min(1, dt * 6); this.spd = Math.min(1, sp2 / MAX_SPEED); }
+    const sk = this.shake + this.boostK * 0.12 + (this.spd > 0.7 ? (this.spd - 0.7) * 0.06 : 0), shx = (Math.random() - 0.5) * sk * 18, shy = (Math.random() - 0.5) * sk * 14;
     g.save(); g.translate(W / 2 + shx, H / 2 + shy); g.rotate((Math.random() - 0.5) * sk * 0.035); g.translate(-W / 2, -H / 2);
     // grass (tiled in screen space, moves with the camera so it never shows an edge)
     g.save(); g.translate(-(this.cam.x * S) % 256, -(this.cam.z * S * K) % 256); g.fillStyle = this.grassPat; g.fillRect(-256, -256, W + 512, H + 512); g.restore();
