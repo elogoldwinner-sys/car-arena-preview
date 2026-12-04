@@ -100,6 +100,20 @@ document.querySelectorAll('.btn').forEach((btn) => {
   const mb = document.getElementById('mapbtn'); mb.textContent = 'Map: ' + MAP.name; mb.href = u('map', nx);
   const qb = document.getElementById('quizbtn'); qb.textContent = QUIZ ? 'Quiz: on' : 'Quiz: off'; qb.href = u('quiz', QUIZ ? '0' : '1');
   const ob = document.getElementById('obstbtn'); if (ob) { ob.textContent = FULL_OBST ? 'Obstacles: many' : 'Obstacles: few'; ob.href = u('obst', FULL_OBST ? 'few' : 'full'); } }
+/* full screen: Fullscreen API where the browser has it (Android Chrome, desktop, iPad). iPhone Safari has none for web pages, so there the button explains
+   the Add to Home Screen way (opened from the home screen the page runs without the browser bars). */
+{ const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen, ex = document.exitFullscreen || document.webkitExitFullscreen, fb = document.getElementById('fsbtn');
+  const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) document.body.classList.add('standalone');
+  const sync = () => { if (fb) fb.innerHTML = inFs() ? '&#10005;' : '&#9974;'; setTimeout(() => { if (window.__game) window.__game.resize(); }, 150); };
+  document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+  if (fb) fb.addEventListener('click', async () => {
+    try {
+      if (inFs()) { await ex.call(document); return; }
+      if (req) { await req.call(de, { navigationUI: 'hide' }); return; }
+    } catch (e) { /* fall through to the hint */ }
+    if (window.__game) window.__game.toast('iPhone: Share > Add to Home Screen, then open it from there', 5200);
+  }); }
 document.getElementById('reset').addEventListener('click', () => game.reset());
 
 /* ---------- asset loading: real file first, embedded placeholder as fallback ---------- */
@@ -251,7 +265,7 @@ class Game {
     this.stats.asked++; if (this.qResult) { this.stats.right++; this.grant(); }
     this.last = performance.now(); this.acc = 0;
   }
-  toast(t) { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.style.opacity = 1; clearTimeout(this._tt); this._tt = setTimeout(() => { e.style.opacity = 0; }, 1400); }
+  toast(t, ms = 1400) { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.style.opacity = 1; clearTimeout(this._tt); this._tt = setTimeout(() => { e.style.opacity = 0; }, ms); }
   /* items: the queue holds item ids in collection order; fire uses the selected one (default: first collected) */
   grant() {   // hook: the question phase will call this only after a correct answer
     if (this.queue.length >= CONFIG.queueMax) return false;
