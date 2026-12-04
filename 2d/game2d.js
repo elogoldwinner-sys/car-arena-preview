@@ -21,10 +21,10 @@ const ASSETS = {
 
 const MAX_SPEED = 30, ACCEL = 26, BRAKE = 46, GRIP = 7.5, GRIP_HAND = 1.6, DRAG = 0.55, MAX_YAW = 2.35, CAR_R = 1.35;
 const params = new URLSearchParams(location.search);
-const keys = { left: false, right: false, gas: false, brake: false, hand: false };
+const keys = { left: false, right: false, gas: false, brake: false, hand: false, boost: false };
 
 /* ---------- input ---------- */
-const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand' };
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ShiftLeft: 'boost', ShiftRight: 'boost' };
 addEventListener('keydown', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -79,7 +79,7 @@ class Game {
     this.floor = img.floor || makeFloor(); this.grass = makeGrass();
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
     this.st = { x: 0, z: 18, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 };
-    this.cam = { x: 0, z: 18 }; this.dust = []; this.shake = 0; this.t0 = performance.now();
+    this.cam = { x: 0, z: 18 }; this.dust = []; this.sparks = []; this.skids = []; this.nitro = 1; this.boostK = 0; this.hitPt = null; this.shake = 0; this.t0 = performance.now();
     const O = (type, x, z, r, extra = {}) => ({ type, x, z, r, wob: 0, ...extra });
     this.obs = [];
     [[-26, -22], [28, -26], [-30, 18], [32, 24], [0, -6]].forEach(([x, z]) => this.obs.push(O('pillar', x, z, 2.4, { fixed: true })));
@@ -98,7 +98,10 @@ class Game {
   physics(dt) {
     const st = this.st, fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
     let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
-    if (keys.gas) vf += (vf < 0 ? BRAKE : ACCEL * (1 - Math.max(0, vf) / (MAX_SPEED * 1.08))) * dt;
+    const boosting = keys.boost && this.nitro > 0.02 && vf > -2; this.boostK += ((boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 8);
+    this.nitro = Math.max(0, Math.min(1, this.nitro + (boosting ? -0.22 : 0.12) * dt));
+    const accelK = 1 + this.boostK * 0.9, maxK = 1 + this.boostK * 0.35;
+    if (keys.gas || boosting) vf += (vf < 0 ? BRAKE : ACCEL * accelK * (1 - Math.max(0, vf) / (MAX_SPEED * maxK * 1.08))) * dt;
     else if (keys.brake) vf -= (vf > 0.5 ? BRAKE : ACCEL * 0.6) * dt;
     vf = Math.max(vf, -MAX_SPEED * 0.35); vf *= Math.exp(-(keys.gas ? DRAG * 0.6 : DRAG * 1.4) * dt);
     if (!keys.gas && !keys.brake && Math.abs(vf) < 0.4) vf = 0;
@@ -112,26 +115,41 @@ class Game {
     const wx = vf * fx + vl * rx, wz = vf * fz + vl * rz, keep = hb ? 0.92 : 0.55;
     st.vx = wx * keep + (vf * nfx + vl * nrx) * (1 - keep); st.vz = wz * keep + (vf * nfz + vl * nrz) * (1 - keep);
     st.x += st.vx * dt; st.z += st.vz * dt;
-    const lim = ARENA - CAR_R; let hit = 0;
-    if (st.x > lim) { st.x = lim; if (st.vx > 0) { hit = Math.max(hit, st.vx); st.vx *= -0.35; st.vz *= 0.85; } }
-    if (st.x < -lim) { st.x = -lim; if (st.vx < 0) { hit = Math.max(hit, -st.vx); st.vx *= -0.35; st.vz *= 0.85; } }
-    if (st.z > lim) { st.z = lim; if (st.vz > 0) { hit = Math.max(hit, st.vz); st.vz *= -0.35; st.vx *= 0.85; } }
-    if (st.z < -lim) { st.z = -lim; if (st.vz < 0) { hit = Math.max(hit, -st.vz); st.vz *= -0.35; st.vx *= 0.85; } }
+    const lim = ARENA - CAR_R; let hit = 0; this.hitPt = null;
+    if (st.x > lim) { this.hitPt = { x: ARENA, z: st.z }; st.x = lim; if (st.vx > 0) { hit = Math.max(hit, st.vx); st.vx *= -0.35; st.vz *= 0.85; } }
+    if (st.x < -lim) { this.hitPt = { x: -ARENA, z: st.z }; st.x = -lim; if (st.vx < 0) { hit = Math.max(hit, -st.vx); st.vx *= -0.35; st.vz *= 0.85; } }
+    if (st.z > lim) { this.hitPt = { x: st.x, z: ARENA }; st.z = lim; if (st.vz > 0) { hit = Math.max(hit, st.vz); st.vz *= -0.35; st.vx *= 0.85; } }
+    if (st.z < -lim) { this.hitPt = { x: st.x, z: -ARENA }; st.z = -lim; if (st.vz < 0) { hit = Math.max(hit, -st.vz); st.vz *= -0.35; st.vx *= 0.85; } }
     for (const o of this.obs) {
       const dx = st.x - o.x, dz = st.z - o.z, rr = CAR_R + o.r, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr) {
         const d = Math.sqrt(d2) || 0.001, nx = dx / d, nz = dz / d, vn = st.vx * nx + st.vz * nz;
         st.x += nx * (rr - d); st.z += nz * (rr - d);
-        if (vn < 0) { hit = Math.max(hit, -vn); const b = o.light ? 0.15 : 0.4; st.vx -= (1 + b) * vn * nx; st.vz -= (1 + b) * vn * nz; if (!o.fixed) { o.wob = Math.min(1, -vn / 14); o.dx = -nx; o.dz = -nz; } if (o.light) { st.vx *= 0.97; st.vz *= 0.97; } }
+        if (vn < 0) { hit = Math.max(hit, -vn); this.hitPt = { x: o.x + nx * o.r, z: o.z + nz * o.r }; const b = o.light ? 0.15 : 0.4; st.vx -= (1 + b) * vn * nx; st.vz -= (1 + b) * vn * nz; if (!o.fixed) { o.wob = Math.min(1, -vn / 14); o.dx = -nx; o.dz = -nz; } if (o.light) { st.vx *= 0.97; st.vz *= 0.97; } }
       }
     }
-    if (hit > 6) this.shake = Math.min(1, hit / 22);
+    if (hit > 6) { this.shake = Math.min(1, hit / 22); this.spark(this.hitPt || { x: st.x, z: st.z }, Math.min(1, hit / 18)); }
     st.slip = Math.abs(vl); this.vf = vf;
+    if ((Math.abs(vl) > 3.0 || (keys.brake && vf > 10)) && Math.hypot(st.vx, st.vz) > 5) for (const sd of [-0.75, 0.75]) { this.skids.push({ x: st.x - nfx * 1.25 + nrx * sd, z: st.z - nfz * 1.25 + nrz * sd, a: 1 }); if (this.skids.length > 700) this.skids.shift(); }
     if ((Math.abs(vl) > 3.2 || (keys.brake && vf > 8)) && Math.hypot(st.vx, st.vz) > 6 && Math.random() < dt * 33) {
       const side = (Math.random() < 0.5 ? -1 : 1) * 0.95;
       this.dust.push({ x: st.x - nfx * 1.2 + nrx * side, z: st.z - nfz * 1.2 + nrz * side, y: 0.2, vx: -st.vx * 0.1 + (Math.random() - 0.5), vz: -st.vz * 0.1 + (Math.random() - 0.5), life: 1, r: 0.5 + Math.min(1.2, Math.abs(vl) / 7) * 0.5 });
       if (this.dust.length > 60) this.dust.shift();
     }
+  }
+  spark(p, k) { for (let i = 0; i < 6 + k * 10; i++) { const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9 * (0.5 + k); this.sparks.push({ x: p.x, z: p.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1 }); } if (this.sparks.length > 90) this.sparks.splice(0, this.sparks.length - 90); }
+  /* boost flame, drawn in the car's own (rotated) space; the car's rear is the top of the sprite */
+  flame(S) {
+    const g = this.g, k = this.boostK; if (k < 0.03) return;
+    const t = performance.now() * 0.03, len = (1.6 + 1.6 * k + Math.sin(t) * 0.25 + Math.random() * 0.25) * S;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const sx of [-0.55, 0.55]) {
+      const x = sx * S, y0 = -1.85 * S;
+      for (const [w, l, c] of [[0.42, 1, 'rgba(255,90,20,.55)'], [0.28, 0.72, 'rgba(255,190,40,.8)'], [0.14, 0.45, 'rgba(255,255,230,.95)']]) {
+        g.fillStyle = c; g.beginPath(); g.moveTo(x - w * S, y0); g.quadraticCurveTo(x, y0 - len * l * 1.15, x + w * S, y0); g.closePath(); g.fill();
+      }
+    }
+    g.restore();
   }
   drawSprite(key, x, z, heading) {
     const a = ASSETS[key], im = this.img[key], g = this.g, S = this.S;
@@ -139,6 +157,7 @@ class Game {
     if (im) {
       const k = (S / a.ppm) * (a.scale || 1), w = im.width * k, h = im.height * k;
       if (a.mode === 'rotate') g.rotate(-heading);   // heading grows counter-clockwise on screen, canvas rotation is clockwise
+      if (key === 'car') this.flame(S);
       g.drawImage(im, -w * a.ax, -h * a.ay, w, h);
     } else this.prop(key, S);
     g.restore();
@@ -169,6 +188,11 @@ class Game {
     // floor, squashed by K
     g.save(); g.translate(this.px(0), this.py(0)); g.scale(S * (2 * ARENA + 8) / this.floor.width, S * K * (2 * ARENA + 8) / this.floor.height);
     g.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2); g.restore();
+    for (const s2 of this.skids) { s2.a -= dt * 0.06; }
+    this.skids = this.skids.filter((s2) => s2.a > 0);
+    g.fillStyle = 'rgba(15,15,50,1)';
+    for (const s2 of this.skids) { g.globalAlpha = Math.min(0.4, s2.a * 0.4); g.beginPath(); g.ellipse(this.px(s2.x), this.py(s2.z), 0.17 * S, 0.17 * S * K, 0, 0, Math.PI * 2); g.fill(); }
+    g.globalAlpha = 1;
     // y-sorted sprites
     const list = this.obs.map((o) => ({ z: o.z, o })); list.push({ z: st.z, car: true }); list.sort((a, b) => a.z - b.z);
     for (const it of list) {
@@ -186,9 +210,14 @@ class Game {
     }
     for (const d of this.dust) { d.life -= dt * 1.5; d.x += d.vx * dt; d.z += d.vz * dt; d.y += dt * 0.9; d.r *= 1 + dt * 1.2; }
     this.dust = this.dust.filter((d) => d.life > 0);
-    for (const d of this.dust) { g.fillStyle = `rgba(255,255,255,${d.life * 0.45})`; g.beginPath(); g.arc(this.px(d.x), this.py(d.z) - d.y * S * 0.66, d.r * S * 0.5, 0, Math.PI * 2); g.fill(); }
+    for (const d of this.dust) { g.fillStyle = `rgba(235,238,255,${d.life * 0.38})`; g.beginPath(); g.arc(this.px(d.x), this.py(d.z) - d.y * S * 0.66, d.r * S * 0.5, 0, Math.PI * 2); g.fill(); }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const p of this.sparks) { p.life -= dt * 2.4; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 2; p.vz *= 1 - dt * 2; }
+    this.sparks = this.sparks.filter((p) => p.life > 0);
+    for (const p of this.sparks) { g.strokeStyle = `rgba(255,${180 + 60 * p.life | 0},60,${p.life})`; g.lineWidth = Math.max(1.5, 0.12 * S * p.life); g.beginPath(); g.moveTo(this.px(p.x), this.py(p.z)); g.lineTo(this.px(p.x - p.vx * 0.04), this.py(p.z - p.vz * 0.04)); g.stroke(); }
     g.restore();
-    document.getElementById('speed').firstChild.nodeValue = Math.round(Math.hypot(st.vx, st.vz) * 3.6);
+    g.restore();
+    document.getElementById('speed').firstChild.nodeValue = Math.round(Math.hypot(st.vx, st.vz) * 3.6); const nb = document.getElementById('nitro'); if (nb) nb.style.width = (this.nitro * 100).toFixed(0) + '%';
   }
   loop(now) {
     const dt = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000)); this.last = now;
