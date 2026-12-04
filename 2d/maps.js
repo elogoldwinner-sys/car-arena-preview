@@ -42,17 +42,17 @@ export const MAPS = {
     ]
   },
   strawberry: {
-    floorFile: 'art-floor-berry.js', wall: { cx: 627, cz: 621, hx: 504, hz: 489, r: 30 },   // user's strawberry floor: tiles span x 123..1131, y 133..1110
+    floorFile: 'art-floor-berry.js', obstFile: 'art-obst-berry.js', wall: { cx: 627, cz: 621, hx: 504, hz: 489, r: 30 },   // user's strawberry floor: tiles span x 123..1131, y 133..1110
     name: 'Strawberry Land', look: 'berry', grass: '#e0709a',
     pads: [[625, 270], [250, 400], [1000, 400], [330, 760], [930, 760], [625, 1055]],
     propsLite: [
-      ['donut', 430, 215, 95, 0], ['donut', 820, 215, 95, 0], ['cookie', 215, 640, 95, 0], ['cookie', 1035, 640, 95, 0], ['cup_choc', 300, 930, 95, 0], ['cup_choc', 950, 930, 95, 0],
+      ['sb_strawberry', 430, 215, 95, 0], ['sb_cone', 820, 215, 95, 0], ['sb_cake', 215, 640, 95, 0], ['sb_jar', 1035, 640, 95, 0], ['sb_wafer', 300, 930, 95, 0], ['sb_cream', 950, 930, 95, 0],
       ['ramp', 625, 560, 90, 0], ['ramp', 300, 520, 90, 1.5708]
     ],
     props: [
-      ['donut', 430, 215, 95, 0], ['donut', 820, 215, 95, 0], ['cookie2', 625, 430, 96, 1.5708], ['lolli', 380, 520, 75, 0], ['lolli', 870, 520, 75, 0],
-      ['cookie', 215, 640, 95, 0], ['cookie', 1035, 640, 95, 0], ['gummy', 460, 700, 90, 0], ['gummy', 790, 700, 90, 0], ['cup_choc', 230, 930, 95, 0],
-      ['cup_choc', 1020, 930, 95, 0], ['cup_pink', 420, 1050, 95, 0], ['cup_pink', 830, 1050, 95, 0], ['ramp', 625, 560, 90, 0], ['ramp', 300, 520, 90, 1.5708]
+      ['sb_strawberry', 430, 215, 95, 0], ['sb_strawberry', 820, 215, 95, 0], ['sb_wafer', 625, 430, 96, 1.5708], ['sb_cone', 380, 520, 75, 0], ['sb_cone', 870, 520, 75, 0],
+      ['sb_cake', 215, 640, 95, 0], ['sb_cake', 1035, 640, 95, 0], ['sb_macaron', 460, 700, 90, 0], ['sb_macaron', 790, 700, 90, 0], ['sb_jar', 230, 930, 95, 0],
+      ['sb_jar', 1020, 930, 95, 0], ['sb_cream', 420, 1050, 95, 0], ['sb_cream', 830, 1050, 95, 0], ['ramp', 625, 560, 90, 0], ['ramp', 300, 520, 90, 1.5708]
     ]
   }
 };
