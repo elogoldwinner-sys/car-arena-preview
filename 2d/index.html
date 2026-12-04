@@ -19,6 +19,9 @@
   .btn.brk { background: rgba(200,60,60,.5); } .btn.brk.on { background: rgba(255,90,90,.9); }
   body.touch .pad { display: flex; }
   body.point .act.drf { display: none; }
+  body.split .act.rev { display: none; }
+  body.split #stick::before { content: ''; position: absolute; left: 8%; right: 8%; top: 50%; border-top: 2px dashed rgba(255,255,255,.55); }
+  body.split #stick::after { content: '\25B2  forward \00A0\00A0\00A0\00A0 \25BC  reverse'; position: absolute; left: 0; right: 0; top: -22px; text-align: center; color: #fff; font-size: 11px; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.6); white-space: pre; }
   #hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: #fff; opacity: .8; font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.5); pointer-events: none; }
   body.touch #hint { display: none; }
   #nitrobar { position: fixed; top: 54px; left: 12px; width: 90px; height: 8px; border-radius: 6px; background: rgba(30,20,90,.5); overflow: hidden; }
