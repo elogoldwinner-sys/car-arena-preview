@@ -1,4 +1,5 @@
 import { PLACEHOLDERS } from './placeholder-assets.js';
+import { FLOOR } from './floor-asset.js';
 
 /* LingoBite Car Arena - 2.5D sprite prototype (solo).
    Fixed tilted top-down camera. The world is flat (x, z in metres). Floor art is drawn squashed vertically by K, cars and props
@@ -6,6 +7,23 @@ import { PLACEHOLDERS } from './placeholder-assets.js';
    below and it replaces the placeholder automatically. Sizes and angles are described in ASSETS below. */
 
 const K = Math.min(1, Math.max(0.55, parseFloat(new URLSearchParams(location.search).get('tilt')) || 1)); // 1 = straight top-down. ?tilt=0.75 squashes the ground to preview a tilted look.
+
+/* ---- arena floor art (user's 1024px image, cropped 930px square from (48,48)). Pixel -> metres. ---- */
+const FLOOR_M = 80, MPP = FLOOR_M / 930, FC = 465;   // metres per cropped pixel, centre pixel
+const W2 = (p) => (p - FC) * MPP;
+const WALL = { cx: W2(512.5 - 48), cz: W2(512.5 - 48), hx: (900 - 125) / 2 * MPP, hz: (895 - 130) / 2 * MPP, r: 75 * MPP };
+const cap = (x, y, x2, y2, r) => ({ x: W2(x - 48), z: W2(y - 48), x2: W2((x2 ?? x) - 48), z2: W2((y2 ?? y) - 48), r: r * MPP });
+const COLS = [
+  cap(395, 238, 395, 238, 38), cap(445, 262, 585, 235, 14),             // top-left cupcake + wedge
+  cap(636, 155, 636, 155, 38), cap(632, 230, 632, 230, 38), cap(806, 217, 806, 217, 28),   // top-right group
+  cap(791, 413, 791, 413, 38), cap(790, 512, 790, 512, 34), cap(787, 567, 787, 567, 30), cap(776, 430, 782, 560, 14), // right stack
+  cap(237, 453, 237, 453, 33), cap(231, 511, 231, 511, 33), cap(232, 606, 232, 606, 38), cap(240, 470, 238, 590, 14), // left stack
+  cap(385, 765, 385, 765, 38), cap(378, 815, 378, 815, 35), cap(380, 880, 380, 880, 38),            // bottom-left stack
+  cap(435, 790, 585, 758, 14),                                                                    // bottom wedge
+  cap(636, 788, 636, 788, 38), cap(641, 868, 641, 868, 36), cap(640, 810, 640, 860, 14)             // bottom-right stack
+];
+const PADS = [[304, 300, '#4cc9ff'], [720, 300, '#ff4de1'], [309, 714, '#ff4de1'], [716, 714, '#6dff4c'], [246, 774, '#fff04c'], [778, 774, '#4cffa0']].map(([x, y, c]) => ({ x: W2(x - 48), z: W2(y - 48), c, t: 0 }));
+const START_Z = W2(690 - 48);
 const ARENA = 46;             // half-size of the arena in metres (floor art covers 92 x 92 m)
 const ASSETS = {
   // Player car: ONE straight top-down image, car pointing DOWN (headlights at the bottom). The game rotates it to the heading.
@@ -43,6 +61,7 @@ const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.on
 async function loadAll() {
   const out = {}, used = {};
   for (const [key, a] of Object.entries(ASSETS)) {
+    if (key === 'floor') { out.floor = await loadImg(FLOOR); used.floor = 'user art'; continue; }
     try { out[key] = await loadImg(a.src + '?v=' + (params.get('v') || '1')); used[key] = 'file'; }
     catch { if (PLACEHOLDERS[key]) { out[key] = await loadImg(PLACEHOLDERS[key]); used[key] = 'placeholder'; } }
   }
@@ -78,21 +97,19 @@ class Game {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.img = img;
     this.floor = img.floor || makeFloor(); this.grass = makeGrass();
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
-    this.st = { x: 0, z: 18, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 };
-    this.cam = { x: 0, z: 18 }; this.dust = []; this.sparks = []; this.skids = []; this.nitro = 1; this.boostK = 0; this.hitPt = null; this.shake = 0; this.t0 = performance.now();
+    this.st = { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 };
+    this.cam = { x: 0, z: START_Z }; this.dust = []; this.sparks = []; this.skids = []; this.nitro = 1; this.boostK = 0; this.hitPt = null; this.shake = 0; this.t0 = performance.now();
     const O = (type, x, z, r, extra = {}) => ({ type, x, z, r, wob: 0, ...extra });
     this.obs = [];
-    [[-26, -22], [28, -26], [-30, 18], [32, 24], [0, -6]].forEach(([x, z]) => this.obs.push(O('pillar', x, z, 2.4, { fixed: true })));
-    [[-12, -30], [-6, -33], [4, -31], [12, -34], [22, -9], [25, 2], [-34, -4], [-20, 30], [14, 28], [0, 32]].forEach(([x, z], i) => this.obs.push(O(i % 2 ? 'barrel_teal' : 'barrel_orange', x, z, 1.05)));
-    for (let i = 0; i < 8; i++) this.obs.push(O('cone', -30 + i * 6, -14 + (i % 2 ? 2.2 : -2.2), 0.6, { light: true }));
     this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now(); this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
-  reset() { Object.assign(this.st, { x: 0, z: 18, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = 18; for (const o of this.obs) o.wob = 0; }
+  reset() { Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; for (const o of this.obs) o.wob = 0; }
   resize() {
     const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.W = W; this.H = H; this.dpr = dpr;
-    this.S = Math.max(9, Math.min(W / 24, H / 20));    // screen pixels per metre
+    this.S = Math.max(7, Math.min(W / 38, H / 28));    // screen pixels per metre
+    if (params.has('overview')) this.S = Math.min(W, H) / (FLOOR_M * 1.02);
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
   }
   physics(dt) {
@@ -115,11 +132,22 @@ class Game {
     const wx = vf * fx + vl * rx, wz = vf * fz + vl * rz, keep = hb ? 0.92 : 0.55;
     st.vx = wx * keep + (vf * nfx + vl * nrx) * (1 - keep); st.vz = wz * keep + (vf * nfz + vl * nrz) * (1 - keep);
     st.x += st.vx * dt; st.z += st.vz * dt;
-    const lim = ARENA - CAR_R; let hit = 0; this.hitPt = null;
-    if (st.x > lim) { this.hitPt = { x: ARENA, z: st.z }; st.x = lim; if (st.vx > 0) { hit = Math.max(hit, st.vx); st.vx *= -0.35; st.vz *= 0.85; } }
-    if (st.x < -lim) { this.hitPt = { x: -ARENA, z: st.z }; st.x = -lim; if (st.vx < 0) { hit = Math.max(hit, -st.vx); st.vx *= -0.35; st.vz *= 0.85; } }
-    if (st.z > lim) { this.hitPt = { x: st.x, z: ARENA }; st.z = lim; if (st.vz > 0) { hit = Math.max(hit, st.vz); st.vz *= -0.35; st.vx *= 0.85; } }
-    if (st.z < -lim) { this.hitPt = { x: st.x, z: -ARENA }; st.z = -lim; if (st.vz < 0) { hit = Math.max(hit, -st.vz); st.vz *= -0.35; st.vx *= 0.85; } }
+    let hit = 0; this.hitPt = null;
+    { // rounded-box walls from the floor art's inner bumper edge
+      const px = st.x - WALL.cx, pz = st.z - WALL.cz, sx = px < 0 ? -1 : 1, sz = pz < 0 ? -1 : 1, qx = Math.abs(px) - (WALL.hx - WALL.r), qz = Math.abs(pz) - (WALL.hz - WALL.r);
+      const mx = Math.max(qx, 0), mz = Math.max(qz, 0), len = Math.hypot(mx, mz), d = len + Math.min(Math.max(qx, qz), 0) - WALL.r;
+      if (d > -CAR_R) {
+        let nx, nz; if (qx > 0 && qz > 0) { nx = mx / len; nz = mz / len; } else if (qx > qz) { nx = 1; nz = 0; } else { nx = 0; nz = 1; }
+        nx *= sx; nz *= sz; const push = d + CAR_R; st.x -= nx * push; st.z -= nz * push;
+        const vn = st.vx * nx + st.vz * nz; // outward speed
+        if (vn > 0) { hit = Math.max(hit, vn); this.hitPt = { x: st.x + nx * CAR_R, z: st.z + nz * CAR_R }; st.vx -= 1.35 * vn * nx; st.vz -= 1.35 * vn * nz; st.vx *= 0.93; st.vz *= 0.93; }
+      }
+    }
+    for (const c of COLS) { // static colliders mapped from the baked obstacles (circles and capsules)
+      const ex = c.x2 - c.x, ez = c.z2 - c.z, L2 = ex * ex + ez * ez, t = L2 ? Math.max(0, Math.min(1, ((st.x - c.x) * ex + (st.z - c.z) * ez) / L2)) : 0, ox = c.x + ex * t, oz = c.z + ez * t;
+      const dx = st.x - ox, dz = st.z - oz, rr = CAR_R + c.r, d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.001, nx = dx / d, nz = dz / d, vn = st.vx * nx + st.vz * nz; st.x += nx * (rr - d); st.z += nz * (rr - d); if (vn < 0) { hit = Math.max(hit, -vn); this.hitPt = { x: ox - nx * c.r, z: oz - nz * c.r }; st.vx -= 1.4 * vn * nx; st.vz -= 1.4 * vn * nz; } }
+    }
     for (const o of this.obs) {
       const dx = st.x - o.x, dz = st.z - o.z, rr = CAR_R + o.r, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr) {
@@ -158,6 +186,7 @@ class Game {
       const k = (S / a.ppm) * (a.scale || 1), w = im.width * k, h = im.height * k;
       if (a.mode === 'rotate') g.rotate(-heading);   // heading grows counter-clockwise on screen, canvas rotation is clockwise
       if (key === 'car') this.flame(S);
+      if (key === 'car') { g.shadowColor = 'rgba(255,255,255,.95)'; g.shadowBlur = 9; }
       g.drawImage(im, -w * a.ax, -h * a.ay, w, h);
     } else this.prop(key, S);
     g.restore();
@@ -179,15 +208,24 @@ class Game {
     // camera: follow with look-ahead along the direction of travel, smooth
     const spdN = Math.min(1, Math.hypot(st.vx, st.vz) / MAX_SPEED);
     const tx = st.x + Math.sin(st.h) * (1.5 + spdN * 4), tz = st.z + Math.cos(st.h) * (1.5 + spdN * 4);
-    this.cam.x += (tx - this.cam.x) * (1 - Math.exp(-dt * 4)); this.cam.z += (tz - this.cam.z) * (1 - Math.exp(-dt * 4));
+    if (params.has('overview')) { this.cam.x = 0; this.cam.z = 0; } else this.cam.x += (tx - this.cam.x) * (1 - Math.exp(-dt * 4)); if (!params.has('overview')) this.cam.z += (tz - this.cam.z) * (1 - Math.exp(-dt * 4));
     this.shake *= Math.exp(-dt * 7);
     const shx = (Math.random() - 0.5) * this.shake * 10, shy = (Math.random() - 0.5) * this.shake * 8;
     g.save(); g.translate(shx, shy);
     // grass (tiled in screen space, moves with the camera so it never shows an edge)
     g.save(); g.translate(-(this.cam.x * S) % 256, -(this.cam.z * S * K) % 256); g.fillStyle = this.grassPat; g.fillRect(-256, -256, W + 512, H + 512); g.restore();
     // floor, squashed by K
-    g.save(); g.translate(this.px(0), this.py(0)); g.scale(S * (2 * ARENA + 8) / this.floor.width, S * K * (2 * ARENA + 8) / this.floor.height);
+    g.save(); g.translate(this.px(0), this.py(0)); g.scale(S * FLOOR_M / this.floor.width, S * K * FLOOR_M / this.floor.height);
     g.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2); g.restore();
+    // power-up pickups on the pads (placeholder visuals, collect + respawn only)
+    { const tt = performance.now() / 1000; for (const p of PADS) {
+      if (p.t > 0) { p.t -= dt; } else if (Math.hypot(st.x - p.x, st.z - p.z) < 2.6) { p.t = 4; for (let i = 0; i < 14; i++) { const an = Math.random() * 6.28, v = 3 + Math.random() * 6; this.sparks.push({ x: p.x, z: p.z, vx: Math.cos(an) * v, vz: Math.sin(an) * v, life: 1 }); } }
+      if (p.t <= 0) { const bob = Math.sin(tt * 3 + p.x) * 0.18, rr = (1.35 + bob * 0.4) * S; g.save(); g.translate(this.px(p.x), this.py(p.z)); g.scale(1, K);
+        g.shadowColor = p.c; g.shadowBlur = 16; g.fillStyle = p.c; g.beginPath(); g.arc(0, 0, rr, 0, 6.283); g.fill(); g.shadowBlur = 0;
+        g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(-rr * 0.25, -rr * 0.28, rr * 0.42, 0, 6.283); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 0.16 * S; g.beginPath(); g.arc(0, 0, rr, 0, 6.283); g.stroke(); g.restore(); }
+    } }
+    if (params.has('colliders')) { g.strokeStyle = 'red'; g.lineWidth = 2; for (const c of COLS) { for (const [x, z] of [[c.x, c.z], [c.x2, c.z2]]) { g.beginPath(); g.ellipse(this.px(x), this.py(z), c.r * S, c.r * S * K, 0, 0, 6.283); g.stroke(); } g.beginPath(); g.moveTo(this.px(c.x), this.py(c.z)); g.lineTo(this.px(c.x2), this.py(c.z2)); g.stroke(); }
+      g.strokeStyle = 'cyan'; g.strokeRect(this.px(WALL.cx - WALL.hx), this.py(WALL.cz - WALL.hz), 2 * WALL.hx * S, 2 * WALL.hz * S * K); }
     for (const s2 of this.skids) { s2.a -= dt * 0.06; }
     this.skids = this.skids.filter((s2) => s2.a > 0);
     g.fillStyle = 'rgba(15,15,50,1)';
