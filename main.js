@@ -29,7 +29,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || params.has('touch');
 if (isTouch) document.body.classList.add('touch');
 const padState = new Map(); // pointerId -> key
 document.querySelectorAll('.btn').forEach((btn) => {
@@ -390,7 +390,7 @@ class CarArena {
       if (dt > 0.034) this.slow++;
       if (this.frames === 219 && this.slow > 70) this.degrade();
     }
-    if (DEBUG) { this._f = (this._f || 0) * 0.9 + (1 / dt) * 0.1; document.getElementById('fps').style.display = 'block'; document.getElementById('fps').textContent = Math.round(this._f) + ' fps' + (this.low ? ' (low)' : ''); }
+    if (DEBUG) { if (dt > 0.0005) this._f = (this._f || 60) * 0.9 + (1 / dt) * 0.1; document.getElementById('fps').style.display = 'block'; document.getElementById('fps').textContent = Math.round(this._f) + ' fps' + (this.low ? ' (low)' : ''); }
     requestAnimationFrame(this.loop);
   }
   degrade() {
@@ -413,4 +413,4 @@ if (params.has('demo')) {
     keys.left = s > 0.25; keys.right = s < -0.25;
     keys.hand = Math.sin(t * 0.9 + 1.2) > 0.78;
   }, 50);
-      }
+}
