@@ -1,38 +1,61 @@
-/* Car Arena questions. Source: the same public LingoBite Play vocabulary sets (read-only GET of visibility=public sets with the site's public key).
-   If the network call fails, the embedded FALLBACK (70 questions copied from those sets) is used. Nothing is ever written back. */
+/* Car Arena questions. All questions come live from LingoBite Play: the public vocabulary sets (visibility = public), read with a
+   read-only GET and the same public key the Play site itself ships. Nothing is written. There is no separate question bank here:
+   a set that is new or edited in Play shows up the next time the game loads. If the sets cannot be loaded, the game gives items
+   from pads directly (no question) instead of inventing questions. */
 const URL = 'https://xjqdwehwdkscticckjwo.supabase.co/rest/v1/content_sets';
 const KEY = 'sb_publishable_SN4K06oq7xljgC3-UOPgRA_ZWzwS7Lw';
-const FALLBACK = [{"q": "The horse got ___ and ran away with the boy on it. (afraid)", "a": "scared", "w": ["prepared", "save", "thirsty"]}, {"q": "Green and black ___ are often added to salads and pizzas.", "a": "Olives", "w": ["Bread", "Pepper", "Knife"]}, {"q": "a ________ is the fastest animal on earth.", "a": "cheetah", "w": ["leopard", "penguins", "sloth"]}, {"q": "Kind and pleasant to others: he is a very ___ boy.", "a": "friendly", "w": ["lucky", "interesting", "messy"]}, {"q": "If you are ___ at Saturday game night, you might win a prize.", "a": "lucky", "w": ["tidy", "noisy", "funny"]}, {"q": "It is very ___ to have a safe place where kids can meet.", "a": "important", "w": ["lucky", "funny", "amazing"]}, {"q": "Is there anything ___ to eat? (more, other)", "a": "else", "w": ["empty", "later", "actually"]}, {"q": "Please put the games away so the room stays clean and ___.", "a": "tidy", "w": ["funny", "amazing", "important"]}, {"q": "We went ___ on the rough paths in the hills. (riding bikes off-road)", "a": "mountain biking", "w": ["fall off", "horseback riding", "put up"]}, {"q": "What an ___ surprise! We won first place in the game!", "a": "amazing", "w": ["noisy", "tidy", "important"]}, {"q": "Liked by many people: football is a ___ sport.", "a": "popular", "w": ["unfriendly", "horrible", "amazing"]}, {"q": "9 kids and 3 teachers: ___ 9 and 3 to make 12 passengers! (plus)", "a": "add", "w": ["subtract", "divide", "calculate"]}, {"q": "Preparing a traditional Kabsa dish from scratch will ___ about 2 hours.", "a": "take", "w": ["else", "screen", "Wi-Fi"]}, {"q": "Waiters ___ food to customers in a restaurant. (bring and give)", "a": "serve", "w": ["economist", "novelist", "tourist"]}, {"q": "Not nice to someone: saying mean words to friends is ___.", "a": "unkind", "w": ["friendly", "unlucky", "tidy"]}, {"q": "The raft hit a rock and ___, and everyone fell into the water. (flip)", "a": "turn over", "w": ["put up", "mountain biking", "fall off"]}, {"q": "Please pass the ___ to put on my fries.", "a": "Salt", "w": ["Bowl", "Strawberries", "Pepper"]}, {"q": "I put a soft ___ on the hard chair to make it comfortable.", "a": "cushion", "w": ["actually", "shelf", "empty"]}, {"q": "I am busy right now, so I will finish my reading ___ tonight.", "a": "later", "w": ["actually", "empty", "cushion"]}, {"q": "She performs songs on TV and in concerts, so she is a ___.", "a": "singer", "w": ["actor", "journalist", "mechanic"]}, {"q": "Having good fortune: he was ___ to win the prize.", "a": "lucky", "w": ["unlucky", "funny", "untidy"]}, {"q": "The ___ flies airplanes.", "a": "pilot", "w": ["journalist", "actor", "mechanic"]}, {"q": "The ___ performs in films and on TV.", "a": "actor", "w": ["journalist", "mechanic", "singer"]}, {"q": "Holding your attention: this storybook is very ___.", "a": "interesting", "w": ["funny", "enormous", "popular"]}, {"q": "The bag has beautiful ___ stars on the side. (gold-colored)", "a": "golden", "w": ["plain", "synthetic", "spotted"]}, {"q": "_______ are birds but they can't fly.", "a": "penguins", "w": ["leopard", "cheetah", "sloth"]}, {"q": "'I ___ to be free,' said the trapped snake. (want very much)", "a": "wish", "w": ["recommend", "feel", "appear"]}, {"q": "When you are sick, the ___ at the drugstore gives you your medicine. (medicine expert)", "a": "pharmacist", "w": ["tourist", "novelist", "passenger"]}, {"q": "Extremely good or marvelous: we had a ___ vacation.", "a": "wonderful", "w": ["unfriendly", "friendly", "enormous"]}, {"q": "Not kind or pleasant: the barking dog seemed ___.", "a": "unfriendly", "w": ["important", "lovely", "enormous"]}, {"q": "My dress has a ___ pattern: lots of little round dots. (with dots)", "a": "spotted", "w": ["striped", "synthetic", "golden"]}, {"q": "_______ are birds but they can't fly.", "a": "penguins", "w": ["leopard", "cheetah", "sloth"]}, {"q": "Not all fairy tales ___ happily. (finish)", "a": "end", "w": ["scared", "feel", "appear"]}, {"q": "Always be ___: take everything you need for the trip. (ready)", "a": "prepared", "w": ["save", "disaster", "scared"]}, {"q": "To stream online lessons for school, we need to turn on the home ___ router.", "a": "Wi-Fi", "w": ["else", "actually", "screen"]}, {"q": "The _______ is the slowest animal on earth.", "a": "sloth", "w": ["penguins", "cheetah", "leopard"]}, {"q": "There are no cookies in the bowl. It is completely ___. (nothing inside)", "a": "empty", "w": ["haunted", "else", "later"]}, {"q": "Fresh ___ are a delicious red fruit topped with tiny seeds.", "a": "Strawberries", "w": ["Bowl", "Bread", "Knife"]}, {"q": "Having great value or meaning: doing your homework is ___.", "a": "important", "w": ["lucky", "untidy", "tidy"]}, {"q": "Very surprising and great: that magic trick was ___.", "a": "amazing", "w": ["enormous", "wonderful", "funny"]}, {"q": "a ________ is the fastest animal on earth.", "a": "cheetah", "w": ["sloth", "leopard", "penguins"]}, {"q": "Is there anything ___ you would like to order from the menu?", "a": "else", "w": ["oven", "Wi-Fi", "take"]}, {"q": "I like to eat a bowl of ___ with cold milk in the morning.", "a": "Cereal", "w": ["Milk", "Bread", "Fork"]}, {"q": "___ looks easy, but the horse got scared and ran! (on a horse)", "a": "horseback riding", "w": ["fall off", "put up", "turn over"]}, {"q": "I thought it was raining, but it was ___ just a neighbor watering plants.", "a": "actually", "w": ["later", "shelf", "empty"]}, {"q": "I don't like fish. Can I have chicken ___? (in place of it)", "a": "instead", "w": ["take", "later", "haunted"]}, {"q": "Different from ordinary things: today is a ___ day.", "a": "special", "w": ["funny", "horrible", "wonderful"]}, {"q": "There was no milk left in the glass, so it was completely ___.", "a": "empty", "w": ["shelf", "later", "actually"]}, {"q": "Dirty or disorganized: his desk was covered in papers and ___.", "a": "messy", "w": ["untidy", "enormous", "interesting"]}, {"q": "She writes long story books. She is a famous ___. (person who writes books)", "a": "novelist", "w": ["passenger", "perform", "tourist"]}, {"q": "My friend jumped into the water to ___ me. (rescue)", "a": "save", "w": ["thirsty", "prepared", "disaster"]}, {"q": "The _______ is the slowest animal on earth.", "a": "sloth", "w": ["penguins", "cheetah", "leopard"]}, {"q": "Very bad or unpleasant: the soup tasted ___.", "a": "horrible", "w": ["untidy", "unkind", "friendly"]}, {"q": "The girl in the forest starts to ___ her family back home. (want to see)", "a": "miss", "w": ["scared", "recommend", "feel"]}, {"q": "If your car breaks, the ___ will fix it.", "a": "mechanic", "w": ["pilot", "singer", "artist"]}, {"q": "How do you ___ when you watch a good story? Happy or sad? (sense inside)", "a": "feel", "w": ["appear", "decide", "wish"]}, {"q": "I might take an umbrella, striped or ___. (with no pattern)", "a": "plain", "w": ["golden", "synthetic", "striped"]}, {"q": "My brother rides his bike to work every day. He is a ___. (person who rides a bike)", "a": "cyclist", "w": ["serve", "economist", "tourist"]}, {"q": "Before dinner, my sister baked fresh food inside the hot kitchen ___.", "a": "oven", "w": ["take", "else", "Wi-Fi"]}, {"q": "Kitchen waste pollutes the ___, but recycling helps it.", "a": "environment", "w": ["paper", "soil", "community"]}, {"q": "___, I prefer drinking Arabic coffee over tea in the evening.", "a": "actually", "w": ["take", "Wi-Fi", "oven"]}, {"q": "Making a lot of loud sound: the classroom was very ___.", "a": "noisy", "w": ["unlucky", "wonderful", "amazing"]}, {"q": "Use a sharp ___ to cut the steak.", "a": "Knife", "w": ["Cereal", "Bread", "Pizza"]}, {"q": "Can you slice the fresh ___ for sandwiches?", "a": "Bread", "w": ["Pizza", "Water", "Milk"]}, {"q": "We used a ___ to eat our hot soup.", "a": "Spoon", "w": ["Fork", "Knife", "Cereal"]}, {"q": "The bill is $50 for 10 people: ___ 50 by 10, and each pays $5. (split)", "a": "divide", "w": ["subtract", "calculate", "add"]}, {"q": "Use your ___ to eat the green salad.", "a": "Fork", "w": ["Pepper", "Bread", "Pizza"]}, {"q": "Black ___ adds a spicy kick to the soup.", "a": "Pepper", "w": ["Bread", "Eggs", "Plate"]}, {"q": "A ___ rides on a bus or a plane but does not drive it. (person traveling)", "a": "passenger", "w": ["perform", "pharmacist", "serve"]}, {"q": "I love pasta. ___, my favorite food is pizza. (to say what is really true)", "a": "actually", "w": ["haunted", "instead", "take"]}];
 const AR = /[\u0600-\u06ff]/;
 const fix = (s, cap) => cap ? s.charAt(0).toUpperCase() + s.slice(1) : s.charAt(0).toLowerCase() + s.slice(1);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const norm = (s) => s.toLowerCase().replace(/[^a-z' ]/g, '').trim();
+const SUF = ['ing', 'ed', 'ly', 'tion', 'sion', 'ment', 'ness', 'ful', 'less', 'able', 'ous', 'ive', 'er', 'or', 'ist', 'y', 's'];
+const sufOf = (w) => SUF.find((x) => w.length > x.length + 2 && w.endsWith(x)) || '';
+const lcp = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+/* a candidate is rejected when it looks like the answer (same stem), is named in the clue or its hint, and is scored by
+   word count, length and ending so the options look alike (a noun among nouns, a "-ing" among "-ing" words) */
+function pickWrong(item, terms) {
+  const a = norm(item.term), clue = norm(item.clue), aw = a.split(' ').length, bad = [];
+  const scored = [];
+  for (const t of terms) {
+    const n = norm(t); if (!n || n === a) continue;
+    if (n.split(' ').length !== aw) continue;
+    if (clue.split(' ').includes(n) || clue.includes(' ' + n + ' ')) continue;                // named in the sentence or its hint
+    if (lcp(a, n) >= 4 || (a.length > 4 && n.length > 4 && (a.includes(n) || n.includes(a)))) continue;   // same stem: tidy / untidy
+    let s = 0; s -= Math.abs(a.length - n.length); const sa = sufOf(a), sn = sufOf(n), NOUNY = ['ist', 'or', 'er', 'tion', 'sion', 'ment', 'ness'];
+    if (sa === sn) s += 3; else if (sa && sn) s -= 2; if (NOUNY.includes(sa) !== NOUNY.includes(sn)) s -= 3; if (a[0] === n[0]) s -= 1;
+    scored.push([s + Math.random() * 1.5, t]);
+  }
+  if (scored.length < 3) return null;
+  scored.sort((x, y) => y[0] - x[0]);
+  const top = scored.slice(0, 6).map((x) => x[1]); return shuffle(top).slice(0, 3);
+}
 export function fromSets(sets) {
   const out = [];
   for (const st of sets) {
     const its = (st.items || []).filter((i) => i && i.clue && i.term && i.clue.includes('___') && i.clue.length < 130 && i.term.length < 28 && !AR.test(i.clue + i.term));
     const terms = [...new Set(its.map((i) => i.term))];
     for (const i of its) {
-      const n = i.term.split(' ').length, pool = terms.filter((t) => t.toLowerCase() !== i.term.toLowerCase() && t.split(' ').length === n);
-      if (pool.length < 3) continue;
-      out.push({ q: i.clue, a: i.term, w: shuffle(pool.slice()).slice(0, 3) });
+      const given = (i.wrong || []).filter((w) => w && !AR.test(w));        // optional "wrong" answers on an item win when a set carries them
+      const w = given.length >= 3 ? given.slice(0, 3) : pickWrong(i, terms); if (!w) continue;
+      out.push({ q: i.clue, a: i.term, w, set: st.title });
     }
   }
   return out;
 }
 export class Questions {
-  constructor() { this.pool = FALLBACK.slice(); this.deck = []; this.source = 'fallback'; }
+  constructor() { this.pool = []; this.deck = []; this.source = 'none'; this.sets = 0; }
   async loadLive() {
     try {
-      const off = Math.floor(Math.random() * 16);
-      const r = await fetch(URL + '?select=title,items&visibility=eq.public&skill=eq.vocabulary&limit=40&offset=' + off, { headers: { apikey: KEY } });
-      if (!r.ok) return; const q = fromSets(await r.json());
-      if (q.length >= 20) { this.pool = q.concat(FALLBACK); this.deck = []; this.source = 'live'; }
-    } catch (e) { /* keep fallback */ }
+      const r = await fetch(URL + '?select=title,items&visibility=eq.public&skill=eq.vocabulary&order=updated_at.desc&limit=200', { headers: { apikey: KEY } });
+      if (!r.ok) return; const sets = await r.json(), q = fromSets(sets);
+      if (q.length) { this.pool = q; this.deck = []; this.source = 'live'; this.sets = sets.length; }
+    } catch (e) { /* no network: the game falls back to direct pickups */ }
   }
+  ready() { return this.pool.length > 0; }
   next() {
     if (!this.deck.length) this.deck = shuffle(this.pool.slice());
     const it = this.deck.pop(), cap = it.q.trimStart().startsWith('___');
     const a = fix(it.a, cap), opts = shuffle([a, ...it.w.map((x) => fix(x, cap))]);
-    return { q: it.q, opts, correct: opts.indexOf(a) };
+    return { q: it.q, opts, correct: opts.indexOf(a), set: it.set };
   }
 }
