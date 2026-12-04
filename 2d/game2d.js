@@ -1,44 +1,65 @@
 import { PLACEHOLDERS } from './placeholder-assets.js';
 import { FLOOR } from './floor-asset.js';
-import { OBST, PICK } from './props-asset.js';
+import { OBST, CAR } from './props-asset.js';
 
 /* LingoBite Car Arena - 2.5D sprite prototype (solo).
    Fixed tilted top-down camera. The world is flat (x, z in metres). Floor art is drawn squashed vertically by K, cars and props
    are upright sprites picked/placed by ground position. Every image is optional: drop a real file into ./assets/ with the name
    below and it replaces the placeholder automatically. Sizes and angles are described in ASSETS below. */
 
+/* ---- game data (kept in one block so it can move to a JSON file per map / per ruleset) ---- */
+const CONFIG = {
+  bots: 3, queueMax: 3, padRespawn: 5,
+  questionTimerSec: 15, graceAfterAnswerSec: 2,          // used by the question phase (not built yet)
+  cycle: ['jelly', 'sticky', 'boost', 'freeze', 'shield'], // which item each pickup gives, in order (per player)
+  weapons: {
+    jelly:  { name: 'Jelly cannon', kind: 'shot', color: '#ff7ad9', glow: '#ff4de1', speed: 52, life: 1.5, spin: 1.5, slow: 3.5 },
+    freeze: { name: 'Ice cream', kind: 'shot', color: '#9be8ff', glow: '#5cc8ff', speed: 46, life: 1.6, freeze: 1.8 },
+    sticky: { name: 'Chocolate trap', kind: 'trap', color: '#6b3b1f', r: 3.8, life: 14, grace: 1.2, slow: 3 },
+    boost:  { name: 'Turbo', kind: 'buff', color: '#ff9a1f', nitro: 3 },
+    shield: { name: 'Bubble shield', kind: 'buff', color: '#4cc9ff', shield: 7 }
+  }
+};
 const K = Math.min(1, Math.max(0.55, parseFloat(new URLSearchParams(location.search).get('tilt')) || 1)); // 1 = straight top-down. ?tilt=0.75 squashes the ground to preview a tilted look.
 
 /* ---- arena floor art (user's 1024px image, cropped 930px square from (48,48)). Pixel -> metres. ---- */
-const FLOOR_M = 100, MPP = FLOOR_M / 930, FC = 465;   // metres per cropped pixel, centre pixel
+const FLOOR_PX = 1254, FLOOR_M = 96, MPP = FLOOR_M / FLOOR_PX, FC = FLOOR_PX / 2;   // metres per floor pixel, centre pixel
 const W2 = (p) => (p - FC) * MPP;
-const WALL = { cx: W2(512.5 - 48), cz: W2(512.5 - 48), hx: (900 - 125) / 2 * MPP, hz: (895 - 130) / 2 * MPP, r: 75 * MPP };
-const cap = (x, y, x2, y2, r) => ({ x: W2(x - 48), z: W2(y - 48), x2: W2((x2 ?? x) - 48), z2: W2((y2 ?? y) - 48), r: r * MPP });
+const WALL = { cx: W2(626), cz: W2(627), hx: 546 * MPP, hz: 545 * MPP, r: 70 * MPP };   // inner edge of the candy walls, measured on the floor art
 const COLS = [], PROPS = [];
-// obstacle sprites keyed from the user's art. size = sprite width in floor-image pixels (wedge: its length). Positions are in the 1024 px floor image.
+// obstacle sprites from the user's art. size = sprite width in floor pixels (wedge: its length). Positions are in floor pixels (1254 px square).
 function addProp(type, x, y, size, rot = 0) {
-  const o = OBST[type], dim = type === 'wedge' ? o.h : o.w, sc = size * MPP / dim, cx = W2(x - 48), cz = W2(y - 48), ay = o.ay ?? 0.5;
+  const o = OBST[type], dim = type === 'wedge' ? o.w : o.w, sc = size * MPP / dim, cx = W2(x), cz = W2(y), ay = o.ay ?? 0.5;
   PROPS.push({ type, x: cx, z: cz, rot, sc, ay });
   const T = (lx, ly) => ({ x: cx + lx * Math.cos(rot) - ly * Math.sin(rot), z: cz + lx * Math.sin(rot) + ly * Math.cos(rot) });
   const col = (l1, l2, r) => { const p1 = T(l1[0] * sc, l1[1] * sc), p2 = T(l2[0] * sc, l2[1] * sc); COLS.push({ x: p1.x, z: p1.z, x2: p2.x, z2: p2.z, r: r * sc }); };
-  if (type === 'wedge') col([0, -0.33 * o.h], [0, 0.3 * o.h], 0.09 * o.h);
+  if (type === 'wedge') col([-0.27 * o.w, 0.02 * o.h], [0.27 * o.w, 0.02 * o.h], 0.27 * o.h);
   else if (type === 'cookie2') col([0, o.w / 2 - o.h / 2], [0, o.h / 2 - o.w / 2], 0.46 * o.w);
-  else if (type === 'lolli') col([0, 0], [0, 0], 0.46 * o.w);
-  else col([0, 0], [0, 0], 0.46 * o.w);
+  else col([0, 0], [0, 0], 0.46 * o.w);   // everything else: one circle on the body (lollipop: head only, the stick is decoration)
 }
-addProp('cup_pink', 395, 238, 78); addProp('wedge', 515, 250, 150, -1.65);
-addProp('donut', 636, 155, 78); addProp('cup_choc', 632, 235, 78); addProp('lolli', 806, 217, 62);
-addProp('cookie', 791, 405, 78); addProp('gummy', 790, 505, 74); addProp('cookie2', 788, 612, 80, 0.3);
-addProp('donut', 237, 450, 78); addProp('cup_pink', 231, 545, 78); addProp('gummy', 232, 640, 74);
-addProp('cup_choc', 385, 765, 78); addProp('cookie', 378, 850, 78); addProp('wedge', 505, 790, 150, -1.45);
-addProp('cup_pink', 636, 770, 78); addProp('cookie', 641, 850, 78);
-const PADS = [[304, 300, '#4cc9ff'], [720, 300, '#ff4de1'], [309, 714, '#ff4de1'], [716, 714, '#6dff4c'], [246, 774, '#fff04c'], [778, 774, '#4cffa0']].map(([x, y, c]) => ({ x: W2(x - 48), z: W2(y - 48), c, t: 0, ...(({ '#4cc9ff': { type: 'shield', icon: 'S' }, '#ff4de1': { type: 'jelly', icon: 'J' }, '#6dff4c': { type: 'nitro', icon: 'N' }, '#4cffa0': { type: 'nitro', icon: 'N' }, '#fff04c': { type: 'oil', icon: 'O' } })[c]) }));
+addProp('cup_pink', 462, 242, 110, 0);
+addProp('wedge', 631, 258, 211, 0);
+addProp('donut', 800, 125, 110, 0);
+addProp('cup_choc', 795, 237, 110, 0);
+addProp('lolli', 1039, 212, 87, 0);
+addProp('cookie', 1018, 476, 110, 0);
+addProp('gummy', 1017, 616, 104, 0);
+addProp('cookie2', 1014, 767, 112, 0.3);
+addProp('donut', 240, 539, 110, 0);
+addProp('cup_pink', 232, 673, 110, 0);
+addProp('gummy', 233, 806, 104, 0);
+addProp('cup_choc', 448, 982, 110, 0);
+addProp('cookie', 438, 1101, 110, 0);
+addProp('wedge', 616, 1017, 211, 3.14159);
+addProp('cup_pink', 800, 989, 110, 0);
+addProp('cookie', 807, 1101, 110, 0);
+const PADS = [[334, 329],[918, 329],[341, 910],[913, 910],[253, 994],[1000, 994]].map(([x, y]) => ({ x: W2(x), z: W2(y), t: 0 }));
 const DEFAULT_LOOK = 'orig';
-const START_Z = W2(690 - 48);
+const START_Z = 19.0;
 const ARENA = 46;             // half-size of the arena in metres (floor art covers 92 x 92 m)
 const ASSETS = {
   // Player car: ONE straight top-down image, car pointing DOWN (headlights at the bottom). The game rotates it to the heading.
-  car:    { src: 'assets/car_top.png', mode: 'rotate', ppm: 90, ax: 0.5, ay: 0.5, scale: 1 },
+  car:    { src: 'assets/car_top.png', mode: 'rotate', ppm: 100, ax: 0.5, ay: 0.5, scale: 1 },
   // Props are optional images (top-down, ground centre at the image centre). Without a file they are drawn in code.
   barrel_orange: { src: 'assets/barrel_orange.png', ppm: 50, ax: 0.5, ay: 0.5 },
   barrel_teal:   { src: 'assets/barrel_teal.png',   ppm: 50, ax: 0.5, ay: 0.5 },
@@ -82,11 +103,11 @@ async function loadAll() {
   const out = {}, used = {};
   for (const [key, a] of Object.entries(ASSETS)) {
     if (key === 'floor') { out.floor = await loadImg(FLOOR); used.floor = 'user art'; continue; }
+    if (key === 'car') { out.car = await loadImg(CAR); used.car = 'user art'; continue; }
     try { out[key] = await loadImg(a.src + '?v=' + (params.get('v') || '1')); used[key] = 'file'; }
     catch { if (PLACEHOLDERS[key]) { out[key] = await loadImg(PLACEHOLDERS[key]); used[key] = 'placeholder'; } }
   }
   out.obst = {}; for (const k in OBST) out.obst[k] = await loadImg(OBST[k].src);
-  out.pick = {}; for (const k in PICK) out.pick[k] = await loadImg(PICK[k]);
   window.__assetsUsed = used;
   return out;
 }
@@ -99,7 +120,7 @@ function recolor(img, fn) { const c = document.createElement('canvas'); c.width 
 // floor looks: only the teal parts (hue 150-205) move, cream, gold, cookies and cupcakes stay as drawn
 const FLOOR_LOOKS = { orig: null, plum: [285, 1, 0.95], orange: [22, 1, 1], dark: [235, 1, 0.5], berry: [335, 1, 0.95] };
 function floorLook(img, name) { const L = FLOOR_LOOKS[name]; if (!L) return img; return recolor(img, (h, s, v) => (h >= 135 && h <= 215 && s > 0.07) ? [L[0], s * L[1], v * L[2]] : [h, s, v]); }
-const tintCar = (img, deg) => recolor(img, (h, s, v) => [(h + deg + 360) % 360, s, v]);
+const tintCar = (img, deg) => recolor(img, (h, s, v) => (h >= 150 && h <= 215 && s > 0.25) ? [(h + deg + 360) % 360, s, v] : [h, s, v]);   // only the teal body moves
 
 /* ---------- placeholder floor + grass (drawn in code) ---------- */
 function makeFloor() {
@@ -123,22 +144,40 @@ function makeGrass() {
   return c;
 }
 
+/* in-place filter: no new array every frame (less garbage on low-end phones) */
+function compact(a, keep) { let j = 0; for (let i = 0; i < a.length; i++) if (keep(a[i])) a[j++] = a[i]; a.length = j; return a; }
+/* small icons for the item bar (drawn in code until real icons arrive) */
+const ICONS = {};
+function itemIcon(id) {
+  if (ICONS[id]) return ICONS[id];
+  const w = CONFIG.weapons[id], c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(36, 32, 6, 48, 48, 46); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, w.color); gr.addColorStop(1, w.color);
+  g.fillStyle = gr; g.beginPath(); g.arc(48, 48, 44, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5; g.stroke();
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (id === 'jelly') { g.beginPath(); g.arc(48, 52, 19, 0, 6.283); g.fill(); g.beginPath(); g.arc(48, 30, 9, 0, 6.283); g.fill(); }
+  else if (id === 'sticky') { g.fillStyle = '#e8b27a'; g.beginPath(); g.ellipse(48, 58, 26, 14, 0, 0, 6.283); g.fill(); g.beginPath(); g.arc(36, 40, 7, 0, 6.283); g.arc(52, 34, 9, 0, 6.283); g.arc(64, 44, 6, 0, 6.283); g.fill(); }
+  else if (id === 'freeze') { g.fillStyle = '#f2c28a'; g.beginPath(); g.moveTo(34, 52); g.lineTo(62, 52); g.lineTo(48, 82); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(48, 40, 17, 0, 6.283); g.fill(); }
+  else if (id === 'boost') { g.beginPath(); g.moveTo(54, 14); g.lineTo(30, 54); g.lineTo(46, 54); g.lineTo(40, 82); g.lineTo(68, 40); g.lineTo(50, 40); g.closePath(); g.fill(); }
+  else if (id === 'shield') { g.lineWidth = 7; g.beginPath(); g.arc(48, 48, 22, 0, 6.283); g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); }
+  return (ICONS[id] = c.toDataURL());
+}
+
 /* ---------- game ---------- */
 class Game {
   constructor(canvas, img) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.img = img;
-    this.floorOrig = img.floor; this.setLook(params.get('floor') || DEFAULT_LOOK); this.botImgs = [tintCar(img.car, 150), tintCar(img.car, -115)]; this.grass = makeGrass();
+    this.floorOrig = img.floor; this.setLook(params.get('floor') || DEFAULT_LOOK); this.botImgs = [150, 100, -70].map((d) => tintCar(img.car, d)); this.grass = makeGrass();
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
     this.st = { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 };
-    this.cam = { x: 0, z: START_Z }; this.dust = []; this.sparks = []; this.rings = []; this._sh = new Map(); this.skids = []; this.nitro = 1; this.boostK = 0; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.oilDir = 1; this.item = null; this._fp = false; this.shots = []; this.oils = []; this.padInfo = null; this.bots = [0, 1].map((i) => ({ x: i ? 24 : -24, z: i ? -8 : 6, h: i ? 2 : 1, vx: 0, vz: 0, spin: 0, slow: 0, dir: 1, img: this.botImgs[i], wp: null, wpT: 0, stuck: 0 })); this.bots.forEach((b) => this.pickWp(b)); this.hitPt = null; this.shake = 0; this.t0 = performance.now();
+    this.cam = { x: 0, z: START_Z }; this.dust = []; this.sparks = []; this.rings = []; this._sh = new Map(); this.skids = []; this.nitro = 1; this.boostK = 0; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.oilDir = 1; this.queue = []; this.sel = 0; this.pickups = 0; this._fp = false; this.dprCap = 2; this.acc = 0; this.pp = null; this._qsig = ''; this.slowN = 0; this.shots = []; this.oils = []; this.padInfo = null; this.bots = [[-24, 6, 1], [24, -8, 2], [30, -22, 3.5]].slice(0, CONFIG.bots).map(([bx, bz, bh], i) => ({ x: bx, z: bz, h: bh, freeze: 0, vx: 0, vz: 0, spin: 0, slow: 0, dir: 1, img: this.botImgs[i], wp: null, wpT: 0, stuck: 0 })); this.bots.forEach((b) => this.pickWp(b)); this.hitPt = null; this.shake = 0; this.t0 = performance.now();
     const O = (type, x, z, r, extra = {}) => ({ type, x, z, r, wob: 0, ...extra });
     this.obs = [];
     this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now(); this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
-  reset() { Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.item = null; this.shots = []; this.oils = []; this.rings = []; for (const o of this.obs) o.wob = 0; }
+  reset() { Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.queue = []; this.sel = 0; this.pickups = 0; for (const b of this.bots) { b.freeze = 0; b.spin = 0; b.slow = 0; } this.shots = []; this.oils = []; this.rings = []; for (const o of this.obs) o.wob = 0; }
   resize() {
-    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+    const dpr = Math.min(devicePixelRatio || 1, this.dprCap || 2), W = innerWidth, H = innerHeight;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.W = W; this.H = H; this.dpr = dpr;
     this.S = Math.max(8, Math.min(W / 24, H / 20) * (W < 600 ? 1.25 : 0.95));    // screen pixels per metre
     if (params.has('overview')) this.S = Math.min(W, H) / (FLOOR_M * 1.02);
@@ -180,53 +219,64 @@ class Game {
   }
   splat(x, z, c, n = 14) { this.rings.push({ x, z, life: 1, k: 0.4, c }); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 9; this.sparks.push({ x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1, c }); } if (this.sparks.length > 160) this.sparks.splice(0, this.sparks.length - 160); }
   toast(t) { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.style.opacity = 1; clearTimeout(this._tt); this._tt = setTimeout(() => { e.style.opacity = 0; }, 1400); }
+  /* items: the queue holds item ids in collection order; fire uses the selected one (default: first collected) */
+  grant() {   // hook: the question phase will call this only after a correct answer
+    if (this.queue.length >= CONFIG.queueMax) return false;
+    const id = CONFIG.cycle[this.pickups++ % CONFIG.cycle.length]; this.queue.push(id); this.toast(CONFIG.weapons[id].name + '!'); return true;
+  }
   fire() {
-    const st = this.st; if (!this.item) return; const fx = Math.sin(st.h), fz = Math.cos(st.h);
-    if (this.item.type === 'jelly') { this.shots.push({ x: st.x + fx * CAR_R * 1.6, z: st.z + fz * CAR_R * 1.6, vx: fx * 52 + st.vx * 0.5, vz: fz * 52 + st.vz * 0.5, life: 1.5 }); }
-    else if (this.item.type === 'oil') { this.oils.push({ x: st.x - fx * CAR_R * 2.2, z: st.z - fz * CAR_R * 2.2, r: 3.6, life: 14, grace: 1.2 }); this.splat(st.x - fx * CAR_R * 2, st.z - fz * CAR_R * 2, 'rgb(60,40,90)', 8); }
-    if (--this.item.ammo <= 0) this.item = null;
+    const st = this.st; if (!this.queue.length) return; const id = this.queue[Math.min(this.sel, this.queue.length - 1)], w = CONFIG.weapons[id], fx = Math.sin(st.h), fz = Math.cos(st.h);
+    if (w.kind === 'shot') this.shots.push({ id, x: st.x + fx * CAR_R * 1.6, z: st.z + fz * CAR_R * 1.6, vx: fx * w.speed + st.vx * 0.5, vz: fz * w.speed + st.vz * 0.5, life: w.life });
+    else if (w.kind === 'trap') { this.oils.push({ id, x: st.x - fx * CAR_R * 2.2, z: st.z - fz * CAR_R * 2.2, r: w.r, life: w.life, grace: w.grace }); this.splat(st.x - fx * CAR_R * 2, st.z - fz * CAR_R * 2, 'rgb(120,70,35)', 8); }
+    else if (id === 'shield') this.shield = w.shield;
+    else if (id === 'boost') { this.nitro = 1; this.nitroBoost = w.nitro; }
+    this.queue.splice(Math.min(this.sel, this.queue.length - 1), 1); this.sel = 0;
   }
   /* power-ups, bots, shots, oil: everything that is not the player's own driving */
   world(st, dt, hit) {
     this.shield = Math.max(0, this.shield - dt); this.nitroBoost = Math.max(0, this.nitroBoost - dt); this.oilT = Math.max(0, this.oilT - dt);
     if (keys.fire && !this._fp) this.fire(); this._fp = keys.fire;
-    // pads -> items
+    // pads -> items (one pickup look; the item is revealed when it is collected). Full queue = the pad stays.
     for (const p of PADS) {
       if (p.t > 0) { p.t -= dt; continue; }
-      if (Math.hypot(st.x - p.x, st.z - p.z) < 3.4) {
-        p.t = 5; this.splat(p.x, p.z, p.c, 16);
-        if (p.type === 'shield') { this.shield = 7; this.toast('Bubble shield!'); }
-        else if (p.type === 'nitro') { this.nitro = 1; this.nitroBoost = 3; this.toast('Nitro!'); }
-        else if (p.type === 'jelly') { this.item = { type: 'jelly', ammo: 3 }; this.toast('Jelly cannon x3  (F / fire button)'); }
-        else { this.item = { type: 'oil', ammo: 2 }; this.toast('Oil slick x2  (F / fire button)'); }
-      }
+      if (Math.hypot(st.x - p.x, st.z - p.z) < 3.4 && this.queue.length < CONFIG.queueMax) { if (this.grant()) { p.t = CONFIG.padRespawn; this.splat(p.x, p.z, '#ffd23f', 16); } }
     }
-    // oil puddles
+    // chocolate traps: heavy drag while a car is inside (no random spin). The owner is safe for a short grace; a shield blocks it.
     for (const o of this.oils) { o.life -= dt; o.grace -= dt;
-      if (this.shield <= 0 && this.oilT <= 0 && o.grace <= 0 && Math.hypot(st.x - o.x, st.z - o.z) < o.r + CAR_R * 0.3) { this.oilT = 1.3; this.oilDir = Math.random() < 0.5 ? -1 : 1; this.shake = 0.5; this.toast('Slippery!'); }
-      for (const b of this.bots) if (b.spin <= 0 && Math.hypot(b.x - o.x, b.z - o.z) < o.r + CAR_R * 0.3) { b.spin = 1.3; b.slow = 2.5; b.dir = Math.random() < 0.5 ? -1 : 1; this.splat(b.x, b.z, 'rgb(90,60,130)', 8); } }
-    this.oils = this.oils.filter((o) => o.life > 0);
-    // jelly shots (gentle homing on the nearest bot ahead)
+      if (this.shield <= 0 && o.grace <= 0 && Math.hypot(st.x - o.x, st.z - o.z) < o.r + CAR_R * 0.2) { const k = Math.exp(-4.5 * dt); st.vx *= k; st.vz *= k; if (!this.inTrap) { this.inTrap = true; this.toast('Stuck in chocolate!'); this.shake = 0.3; } this.trapNow = true; }
+      for (const b of this.bots) if (Math.hypot(b.x - o.x, b.z - o.z) < o.r + CAR_R * 0.2) { const k = Math.exp(-4.5 * dt); b.vx *= k; b.vz *= k; b.slow = Math.max(b.slow, 0.4); } }
+    if (!this.trapNow) this.inTrap = false; this.trapNow = false;
+    compact(this.oils, (o) => o.life > 0);
+    // shots (gentle homing on the nearest bot ahead). Effects come from the item data.
     for (const sh of this.shots) {
-      sh.life -= dt; let tb = null, best = 1e9;
+      const w = CONFIG.weapons[sh.id]; sh.life -= dt; let tb = null, best = 1e9;
       for (const b of this.bots) { const dx = b.x - sh.x, dz = b.z - sh.z, d = Math.hypot(dx, dz), dot = (dx * sh.vx + dz * sh.vz) / (d * Math.hypot(sh.vx, sh.vz) || 1); if (dot > 0.6 && d < 45 && d < best) { best = d; tb = b; } }
       if (tb) { const sp = Math.hypot(sh.vx, sh.vz), a0 = Math.atan2(sh.vx, sh.vz), a1 = Math.atan2(tb.x - sh.x, tb.z - sh.z); let da = a1 - a0; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; const a = a0 + Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); sh.vx = Math.sin(a) * sp; sh.vz = Math.cos(a) * sp; }
       sh.x += sh.vx * dt; sh.z += sh.vz * dt;
       let boom = sh.life <= 0;
-      for (const b of this.bots) if (Math.hypot(b.x - sh.x, b.z - sh.z) < CAR_R + 1.0) { b.spin = 1.5; b.slow = 3.5; b.dir = Math.random() < 0.5 ? -1 : 1; boom = true; this.shake = 0.35; }
+      for (const b of this.bots) if (Math.hypot(b.x - sh.x, b.z - sh.z) < CAR_R + 1.0) { if (w.freeze) { b.freeze = w.freeze; } else { b.spin = w.spin; b.slow = w.slow; b.dir = Math.random() < 0.5 ? -1 : 1; } boom = true; this.shake = 0.35; }
       if (!boom) { const px = sh.x - WALL.cx, pz = sh.z - WALL.cz; if (Math.abs(px) > WALL.hx - 1 || Math.abs(pz) > WALL.hz - 1) boom = true; for (const k of COLS) { const ex = k.x2 - k.x, ez = k.z2 - k.z, L2 = ex * ex + ez * ez, t = L2 ? Math.max(0, Math.min(1, ((sh.x - k.x) * ex + (sh.z - k.z) * ez) / L2)) : 0; if (Math.hypot(sh.x - (k.x + ex * t), sh.z - (k.z + ez * t)) < k.r + 0.6) boom = true; } }
-      if (boom) { sh.life = -1; this.splat(sh.x, sh.z, 'rgb(255,110,200)', 16); }
+      if (boom) { sh.life = -1; this.splat(sh.x, sh.z, w.glow || w.color, 16); }
     }
-    this.shots = this.shots.filter((sh) => sh.life > 0);
+    compact(this.shots, (sh) => sh.life > 0);
     // bots
     for (const b of this.bots) {
-      b.wpT += dt; b.slow = Math.max(0, b.slow - dt);
-      if (b.spin > 0) { b.spin -= dt; b.h += 9 * dt * b.dir; }
-      else { const th = Math.atan2(b.wp.x - b.x, b.wp.z - b.z); let dh = th - b.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283; b.h += Math.max(-2.4 * dt, Math.min(2.4 * dt, dh)); }
-      const sp = (b.spin > 0 ? 2 : 15) * (b.slow > 0 ? 0.45 : 1), k = Math.min(1, dt * 2.5);
-      b.vx += (Math.sin(b.h) * sp - b.vx) * k; b.vz += (Math.cos(b.h) * sp - b.vz) * k; b.x += b.vx * dt; b.z += b.vz * dt;
-      const r = this.collide(b, CAR_R); if (r.hit > 3 || b.wpT > 9 || Math.hypot(b.wp.x - b.x, b.wp.z - b.z) < 6) this.pickWp(b);
-      b.stuck = Math.hypot(b.vx, b.vz) < 2 && b.spin <= 0 ? b.stuck + dt : 0; if (b.stuck > 1.2) { this.pickWp(b); b.stuck = 0; }
+      b.wpT += dt; b.slow = Math.max(0, b.slow - dt); b.freeze = Math.max(0, b.freeze - dt);
+      if (b.freeze > 0) { b.vx *= Math.exp(-10 * dt); b.vz *= Math.exp(-10 * dt); b.x += b.vx * dt; b.z += b.vz * dt; this.collide(b, CAR_R); }
+      else {
+        if (b.spin > 0) { b.spin -= dt; b.h += 9 * dt * b.dir; }
+        else {
+          // steer to the waypoint, pushed away from props and walls that are close ahead
+          let tx = b.wp.x - b.x, tz = b.wp.z - b.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+          for (const k of COLS) { const ex = k.x2 - k.x, ez = k.z2 - k.z, L2 = ex * ex + ez * ez, t = L2 ? Math.max(0, Math.min(1, ((b.x - k.x) * ex + (b.z - k.z) * ez) / L2)) : 0, dx = b.x - (k.x + ex * t), dz = b.z - (k.z + ez * t), d = Math.hypot(dx, dz) - k.r; if (d < 9 && d > 0) { const w = (1 - d / 9) * 1.6; tx += dx / (d + k.r) * w; tz += dz / (d + k.r) * w; } }
+          { const mx = WALL.hx - 9, mz = WALL.hz - 9, px = b.x - WALL.cx, pz = b.z - WALL.cz; if (px > mx) tx -= (px - mx) / 9; if (px < -mx) tx += (-mx - px) / 9; if (pz > mz) tz -= (pz - mz) / 9; if (pz < -mz) tz += (-mz - pz) / 9; }
+          const th = Math.atan2(tx, tz); let dh = th - b.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283; b.h += Math.max(-2.4 * dt, Math.min(2.4 * dt, dh));
+        }
+        const sp = (b.spin > 0 ? 2 : 15) * (b.slow > 0 ? 0.45 : 1), k = Math.min(1, dt * 2.5);
+        b.vx += (Math.sin(b.h) * sp - b.vx) * k; b.vz += (Math.cos(b.h) * sp - b.vz) * k; b.x += b.vx * dt; b.z += b.vz * dt;
+        const r = this.collide(b, CAR_R); if (r.hit > 3 || b.wpT > 9 || Math.hypot(b.wp.x - b.x, b.wp.z - b.z) < 6) this.pickWp(b);
+        b.stuck = Math.hypot(b.vx, b.vz) < 2 && b.spin <= 0 ? b.stuck + dt : 0; if (b.stuck > 0.9) { this.pickWp(b); b.stuck = 0; b.h += (Math.random() < 0.5 ? -1 : 1) * 2.2; }
+      }
       // car vs car
       const dx = st.x - b.x, dz = st.z - b.z, rr = CAR_R * 1.9, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.001, nx = dx / d, nz = dz / d; st.x += nx * (rr - d) * 0.6; st.z += nz * (rr - d) * 0.6; b.x -= nx * (rr - d) * 0.4; b.z -= nz * (rr - d) * 0.4;
@@ -270,9 +320,9 @@ class Game {
     }
     if (hit > 6) { this.shake = Math.min(1, hit / 22); this.spark(this.hitPt || { x: st.x, z: st.z }, Math.min(1, hit / 18)); }
     st.slip = Math.abs(vl); this.vf = vf;
-    if ((Math.abs(vl) > 3.0 || (keys.brake && vf > 10)) && Math.hypot(st.vx, st.vz) > 5) for (const sd of [-0.75, 0.75]) { this.skids.push({ x: st.x - nfx * 1.25 * CS + nrx * sd * CS, z: st.z - nfz * 1.25 * CS + nrz * sd * CS, a: 1 }); if (this.skids.length > 700) this.skids.shift(); }
+    if ((Math.abs(vl) > 3.0 || (keys.brake && vf > 10)) && Math.hypot(st.vx, st.vz) > 5) for (const sd of [-0.95, 0.95]) { this.skids.push({ x: st.x - nfx * 1.2 * CS + nrx * sd * CS, z: st.z - nfz * 1.2 * CS + nrz * sd * CS, a: 1 }); if (this.skids.length > 450) this.skids.shift(); }
     if ((Math.abs(vl) > 3.2 || (keys.brake && vf > 8)) && Math.hypot(st.vx, st.vz) > 6 && Math.random() < dt * 70) {
-      const side = (Math.random() < 0.5 ? -1 : 1) * 0.95;
+      const side = (Math.random() < 0.5 ? -1 : 1) * 1.0;
       this.dust.push({ x: st.x - nfx * 1.2 * CS + nrx * side * CS, z: st.z - nfz * 1.2 * CS + nrz * side * CS, y: 0.2, vx: -st.vx * 0.1 + (Math.random() - 0.5), vz: -st.vz * 0.1 + (Math.random() - 0.5), life: 1, r: 0.5 + Math.min(1.2, Math.abs(vl) / 7) * 0.5 });
       if (this.dust.length > 120) this.dust.shift();
     }
@@ -343,22 +393,26 @@ class Game {
       g.drawImage(im, -w / 2, -h * p.ay, w, h); g.restore();
     }
     for (const p of PROPS) { const im = this.img.obst[p.type], w = im.width * p.sc * this.S, h = im.height * p.sc * this.S; g.save(); g.translate(this.px(p.x), this.py(p.z)); g.scale(1, K); g.rotate(p.rot); g.imageSmoothingQuality = 'high'; g.drawImage(im, -w / 2, -h * p.ay, w, h); g.restore(); }
-    // power-up pickups on the pads
+    // pickup pads: one look for all. A golden mystery orb on a glass dish; what it gives is revealed when collected.
     { const tt = performance.now() / 1000; for (const p of PADS) { const bob = Math.sin(tt * 3 + p.x), R = 1.9 * S; g.save(); g.translate(this.px(p.x), this.py(p.z)); g.scale(1, K);
-        // glass pad (drawn in code): soft glow, translucent dish, bright rim
-        const gl = g.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 1.5); gl.addColorStop(0, p.c + 'aa'); gl.addColorStop(1, p.c + '00'); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, R * 1.5, 0, 6.283); g.fill();
+        const gl = g.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 1.5); gl.addColorStop(0, '#ffd23faa'); gl.addColorStop(1, '#ffd23f00'); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, R * 1.5, 0, 6.283); g.fill();
         g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(0, 0, R * 1.12, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 0.14 * S; g.stroke();
-        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.07 * S; g.beginPath(); g.arc(0, 0, R * 1.0, 0, 6.283); g.stroke();
-        if (p.t <= 0) { const im = this.img.pick[p.type], rr = R * (1 + 0.04 * bob), up = (0.35 + 0.12 * bob) * S;
+        if (p.t <= 0) { const rr = R * 0.92 * (1 + 0.04 * bob), up = (0.35 + 0.12 * bob) * S;
           g.fillStyle = 'rgba(30,10,50,.3)'; g.beginPath(); g.ellipse(0.2 * S, 0.2 * S, rr * 0.9, rr * 0.9, 0, 0, 6.283); g.fill();
-          g.drawImage(im, -rr, -rr - up, 2 * rr, 2 * rr); }
+          const og = g.createRadialGradient(-rr * 0.3, -rr * 0.3 - up, rr * 0.1, 0, -up, rr); og.addColorStop(0, '#fff6c8'); og.addColorStop(0.45, '#ffc933'); og.addColorStop(1, '#e08a00');
+          g.fillStyle = og; g.beginPath(); g.arc(0, -up, rr, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.12 * S; g.stroke();
+          g.fillStyle = '#7a3f00'; g.font = '900 ' + Math.round(rr * 1.25) + 'px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, -up + rr * 0.06); }
         g.restore(); } }
-    // oil puddles
-    for (const o of this.oils) { g.save(); g.translate(this.px(o.x), this.py(o.z)); g.scale(1, K); g.globalAlpha = Math.min(1, o.life / 2) * 0.85; const gr = g.createRadialGradient(-o.r * S * 0.25, -o.r * S * 0.25, 2, 0, 0, o.r * S); gr.addColorStop(0, '#6a4aa0'); gr.addColorStop(0.5, '#2c1a4e'); gr.addColorStop(1, '#170d2b'); g.fillStyle = gr; g.beginPath(); for (let i = 0; i <= 24; i++) { const an = i / 24 * 6.283, rr = o.r * S * (1 + 0.1 * Math.sin(an * 3 + o.x)); g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-o.r * S * 0.3, -o.r * S * 0.3, o.r * S * 0.22, o.r * S * 0.1, -0.6, 0, 6.283); g.fill(); g.restore(); }
+    // chocolate traps
+    for (const o of this.oils) { g.save(); g.translate(this.px(o.x), this.py(o.z)); g.scale(1, K); g.globalAlpha = Math.min(1, o.life / 2) * 0.95; const R = o.r * S;
+      const gr = g.createRadialGradient(-R * 0.25, -R * 0.25, 2, 0, 0, R); gr.addColorStop(0, '#a5642f'); gr.addColorStop(0.6, '#6b3a1a'); gr.addColorStop(1, '#4a250f');
+      g.fillStyle = gr; g.beginPath(); for (let i = 0; i <= 64; i++) { const an = i / 64 * 6.283, rr = R * (1 + 0.07 * Math.sin(an * 3 + o.x) + 0.03 * Math.sin(an * 5 + o.z)); g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.fill();
+      g.strokeStyle = 'rgba(255,200,140,.35)'; g.lineWidth = 0.12 * S; g.stroke();
+      g.fillStyle = 'rgba(255,235,205,.5)'; g.beginPath(); g.ellipse(-R * 0.35, -R * 0.35, R * 0.28, R * 0.11, -0.7, 0, 6.283); g.fill(); g.beginPath(); g.ellipse(R * 0.2, R * 0.28, R * 0.1, R * 0.05, -0.2, 0, 6.283); g.fill(); g.restore(); }
     if (params.has('colliders')) { g.strokeStyle = 'red'; g.lineWidth = 2; for (const c of COLS) { for (const [x, z] of [[c.x, c.z], [c.x2, c.z2]]) { g.beginPath(); g.ellipse(this.px(x), this.py(z), c.r * S, c.r * S * K, 0, 0, 6.283); g.stroke(); } g.beginPath(); g.moveTo(this.px(c.x), this.py(c.z)); g.lineTo(this.px(c.x2), this.py(c.z2)); g.stroke(); }
       g.strokeStyle = 'cyan'; g.strokeRect(this.px(WALL.cx - WALL.hx), this.py(WALL.cz - WALL.hz), 2 * WALL.hx * S, 2 * WALL.hz * S * K); }
     for (const s2 of this.skids) { s2.a -= dt * 0.06; }
-    this.skids = this.skids.filter((s2) => s2.a > 0);
+    compact(this.skids, (s2) => s2.a > 0);
     g.fillStyle = 'rgba(15,15,50,1)';
     for (const s2 of this.skids) { g.globalAlpha = Math.min(0.4, s2.a * 0.4); g.beginPath(); g.ellipse(this.px(s2.x), this.py(s2.z), 0.24 * CS * S, 0.24 * CS * S * K, 0, 0, Math.PI * 2); g.fill(); }
     g.globalAlpha = 1;
@@ -373,6 +427,7 @@ class Game {
       } else if (it.bot) {
         const b = it.bot; this.shadowCar(b.x, b.z, b.h, b.img); this.drawSprite('car', b.x, b.z, b.h, b.img);
         if (b.slow > 0) { g.save(); g.translate(this.px(b.x), this.py(b.z)); g.scale(1, K); g.fillStyle = 'rgba(255,110,200,.35)'; g.beginPath(); g.arc(0, 0, CAR_R * 1.3 * S, 0, 6.283); g.fill(); g.restore(); }
+        if (b.freeze > 0) { g.save(); g.translate(this.px(b.x), this.py(b.z)); g.scale(1, K); g.fillStyle = 'rgba(150,225,255,.5)'; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.14 * S; g.beginPath(); g.arc(0, 0, CAR_R * 1.35 * S, 0, 6.283); g.fill(); g.stroke(); g.restore(); }
         if (b.spin > 0) { const tt = performance.now() / 150; g.fillStyle = '#ffe14d'; for (let i = 0; i < 3; i++) { const an = tt + i * 2.09; g.beginPath(); g.arc(this.px(b.x) + Math.cos(an) * 1.8 * S, this.py(b.z) - 2.2 * S + Math.sin(an) * 0.5 * S, 0.35 * S, 0, 6.283); g.fill(); } }
       } else {
         const o = it.o; if (o.wob > 0.002) o.wob *= Math.exp(-dt * 4.2);
@@ -382,15 +437,15 @@ class Game {
         this.drawSprite(o.type, o.x, o.z, 0); g.restore();
       }
     }
-    for (const sh of this.shots) { g.fillStyle = 'rgba(20,10,50,.28)'; g.beginPath(); g.ellipse(this.px(sh.x) + 0.3 * S, this.py(sh.z) + 0.15 * S, 0.8 * S, 0.5 * S * K, 0, 0, 6.283); g.fill(); g.save(); g.shadowColor = '#ff4de1'; g.shadowBlur = 16; g.fillStyle = '#ff7ad9'; g.beginPath(); g.arc(this.px(sh.x), this.py(sh.z) - 0.9 * S, 0.8 * S, 0, 6.283); g.fill(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(this.px(sh.x) - 0.25 * S, this.py(sh.z) - 1.15 * S, 0.25 * S, 0, 6.283); g.fill(); g.restore(); }
+    for (const sh of this.shots) { const w = CONFIG.weapons[sh.id]; g.fillStyle = 'rgba(20,10,50,.28)'; g.beginPath(); g.ellipse(this.px(sh.x) + 0.3 * S, this.py(sh.z) + 0.15 * S, 0.8 * S, 0.5 * S * K, 0, 0, 6.283); g.fill(); g.save(); g.shadowColor = w.glow; g.shadowBlur = 16; g.fillStyle = w.color; g.beginPath(); g.arc(this.px(sh.x), this.py(sh.z) - 0.9 * S, 0.8 * S, 0, 6.283); g.fill(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(this.px(sh.x) - 0.25 * S, this.py(sh.z) - 1.15 * S, 0.25 * S, 0, 6.283); g.fill(); g.restore(); }
     for (const d of this.dust) { d.life -= dt * 0.85; d.x += d.vx * dt; d.z += d.vz * dt; d.y += dt * 0.9; d.r *= 1 + dt * 1.5; }
-    this.dust = this.dust.filter((d) => d.life > 0);
+    compact(this.dust, (d) => d.life > 0);
     for (const d of this.dust) { const cx = this.px(d.x), cy = this.py(d.z) - d.y * S * 0.66, R = d.r * S * 1.05, al = d.life * Math.min(1, (1 - d.life) * 7 + 0.25) * 0.5, gr = g.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, `rgba(250,250,255,${al})`); gr.addColorStop(0.6, `rgba(238,240,255,${al * 0.55})`); gr.addColorStop(1, 'rgba(235,238,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.fill(); }
     g.save(); g.globalCompositeOperation = 'lighter';
     for (const p of this.sparks) { p.life -= dt * 2.4; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 2; p.vz *= 1 - dt * 2; }
-    this.sparks = this.sparks.filter((p) => p.life > 0);
+    compact(this.sparks, (p) => p.life > 0);
     for (const p of this.sparks) { g.globalAlpha = p.c ? Math.max(0, p.life) : 1; g.strokeStyle = p.c || `rgba(255,${180 + 60 * p.life | 0},60,${p.life})`; g.lineWidth = Math.max(1.5, 0.12 * S * p.life); g.beginPath(); g.moveTo(this.px(p.x), this.py(p.z)); g.lineTo(this.px(p.x - p.vx * 0.04), this.py(p.z - p.vz * 0.04)); g.stroke(); }
-    for (const r of this.rings) { r.life -= dt * 2.6; } this.rings = this.rings.filter((r) => r.life > 0);
+    for (const r of this.rings) { r.life -= dt * 2.6; } compact(this.rings, (r) => r.life > 0);
     for (const r of this.rings) { const rad = (0.6 + (1 - r.life) * (2.2 + 3.6 * r.k)) * S; g.globalAlpha = Math.max(0, r.life) * 0.9; g.strokeStyle = r.c || 'rgb(255,238,195)'; g.lineWidth = Math.max(1.5, 0.4 * S * r.life); g.beginPath(); g.ellipse(this.px(r.x), this.py(r.z), rad, rad * K, 0, 0, 6.283); g.stroke(); if (r.life > 0.7) { g.fillStyle = r.c || 'rgb(255,250,225)'; g.globalAlpha = (r.life - 0.7) * 2.2; g.beginPath(); g.ellipse(this.px(r.x), this.py(r.z), rad * 0.7, rad * 0.7 * K, 0, 0, 6.283); g.fill(); } }
     g.globalAlpha = 1; g.restore();
     g.restore();
@@ -400,22 +455,39 @@ class Game {
       g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(255,235,200,${0.2 * k})`; g.lineWidth = 2; g.lineCap = 'round';
       for (let i = 0; i < 22; i++) { const an = i / 22 * 6.283 + Math.sin(i * 12.9) * 0.2, f = (t * 2.4 + i * 0.37) % 1, r1 = (0.42 + f * 0.55) * Math.min(W, H), r2 = r1 + 0.16 * Math.min(W, H) * k; g.beginPath(); g.moveTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1 * 0.8); g.lineTo(cx + Math.cos(an) * r2, cy + Math.sin(an) * r2 * 0.8); g.stroke(); }
       g.restore(); }
-    const itEl = document.getElementById('item'); if (itEl) { itEl.textContent = this.item ? (this.item.type === 'jelly' ? 'Jelly cannon x' : 'Oil slick x') + this.item.ammo : (this.shield > 0 ? 'Shield ' + this.shield.toFixed(0) + 's' : ''); itEl.style.display = itEl.textContent ? 'block' : 'none'; }
-    const fb = document.getElementById('firebtn'); if (fb) fb.style.opacity = this.item ? 1 : 0.5;
+    { const q = document.getElementById('queue'); if (q) { const sig = this.queue.join(',') + '|' + this.sel; if (sig !== this._qsig) { this._qsig = sig; q.innerHTML = ''; for (let n = 0; n < CONFIG.queueMax; n++) { const d = document.createElement('div'); d.className = 'slot' + (n === this.sel && this.queue[n] ? ' sel' : ''); if (this.queue[n]) { const im = new Image(); im.src = itemIcon(this.queue[n]); d.appendChild(im); } q.appendChild(d); } } }
+      const sh = document.getElementById('shieldtag'); if (sh) { const t = this.shield > 0 ? 'Shield ' + this.shield.toFixed(0) + 's' : ''; if (sh.textContent !== t) sh.textContent = t; sh.style.display = t ? 'block' : 'none'; } }
+    const fb = document.getElementById('firebtn'); if (fb) fb.style.opacity = this.queue.length ? 1 : 0.5;
     document.getElementById('speed').firstChild.nodeValue = Math.round(Math.hypot(st.vx, st.vz) * 3.6); const nb = document.getElementById('nitro'); if (nb) nb.style.width = (this.nitro * 100).toFixed(0) + '%';
   }
+  /* fixed-step physics (120 Hz) + interpolated drawing: the same behaviour on a slow phone and a fast one, and no jitter when frames arrive unevenly */
+  snap() { const st = this.st; this.pp = { x: st.x, z: st.z, h: st.h, b: this.bots.map((b) => ({ x: b.x, z: b.z, h: b.h })) }; }
+  interp(a) {
+    const st = this.st, pp = this.pp, real = { x: st.x, z: st.z, h: st.h, b: this.bots.map((b) => ({ x: b.x, z: b.z, h: b.h })) };
+    const lh = (h0, h1) => h0 + Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0)) * a;
+    st.x = pp.x + (real.x - pp.x) * a; st.z = pp.z + (real.z - pp.z) * a; st.h = lh(pp.h, real.h);
+    this.bots.forEach((b, i) => { const q = pp.b[i], r = real.b[i]; b.x = q.x + (r.x - q.x) * a; b.z = q.z + (r.z - q.z) * a; b.h = lh(q.h, r.h); });
+    return real;
+  }
   loop(now) {
-    const dt = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000)); this.last = now;
-    for (let i = 0; i < 3; i++) this.physics(dt / 3);
+    const raw = Math.max(0.0005, (now - this.last) / 1000); this.last = now; const dt = Math.min(0.1, raw), STEP = 1 / 120;
+    this.acc += dt; let n = 0; if (!this.pp) this.snap();
+    while (this.acc >= STEP && n < 8) { this.snap(); this.physics(STEP); this.acc -= STEP; n++; }
+    if (n >= 8) this.acc = 0;
+    const real = this.interp(this.acc / STEP);
     this.draw(dt);
-    if (params.has('debug')) { this._f = (this._f || 60) * 0.9 + (1 / dt) * 0.1; const e = document.getElementById('fps'); e.style.display = 'block'; e.textContent = Math.round(this._f) + ' fps · ' + JSON.stringify(window.__assetsUsed); }
+    this.st.x = real.x; this.st.z = real.z; this.st.h = real.h; this.bots.forEach((b, i) => { b.x = real.b[i].x; b.z = real.b[i].z; b.h = real.b[i].h; });
+    // auto quality: if frames stay slow, draw at a lower pixel ratio
+    this._ft = (this._ft || 16) * 0.95 + raw * 1000 * 0.05; this._worst = Math.max((this._worst || 0) * 0.99, raw * 1000);
+    if (this._ft > 28 && this.dprCap > 1) { this.slowN = (this.slowN || 0) + 1; if (this.slowN > 60) { this.dprCap = this.dprCap > 1.5 ? 1.5 : 1; this.slowN = 0; this._ft = 16; this.resize(); } } else this.slowN = 0;
+    if (params.has('debug') || params.has('fps')) { const e = document.getElementById('fps'); e.style.display = 'block'; e.textContent = Math.round(1000 / this._ft) + ' fps · frame ' + this._ft.toFixed(1) + ' ms · worst ' + this._worst.toFixed(0) + ' ms · steps ' + n + ' · dpr ' + this.dpr; }
     requestAnimationFrame(this.loop);
   }
 }
 
 let game;
 loadAll().then((img) => {
-  game = new Game(document.getElementById('view'), img); window.__game = game; window.__keys = keys;
+  game = new Game(document.getElementById('view'), img); window.__game = game; window.__keys = keys; window.__pads = PADS; window.__cols = COLS;
   if (params.has('demo')) {
     const t0 = performance.now();
     setInterval(() => { const t = (performance.now() - t0) / 1000; keys.gas = true; keys.brake = false; const s = Math.sin(t * 0.9) + 0.4 * Math.sin(t * 2.3); keys.left = s > 0.25; keys.right = s < -0.25; keys.hand = Math.sin(t * 0.9 + 1.2) > 0.78; }, 50);
