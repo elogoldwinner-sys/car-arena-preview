@@ -112,7 +112,7 @@ document.querySelectorAll('.btn').forEach((btn) => {
       if (inFs()) { await ex.call(document); return; }
       if (req) { await req.call(de, { navigationUI: 'hide' }); return; }
     } catch (e) { /* fall through to the hint */ }
-    if (window.__game) window.__game.toast('iPhone: Share > Add to Home Screen, then open it from there', 5200);
+    if (window.__game) { const b = document.getElementById('banner'); b.textContent = 'iPhone: Share > Add to Home Screen'; b.style.opacity = 1; clearTimeout(b._t); b._t = setTimeout(() => { b.style.opacity = 0; }, 5000); }
   }); }
 document.getElementById('reset').addEventListener('click', () => game.reset());
 
