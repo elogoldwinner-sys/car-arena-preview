@@ -61,14 +61,16 @@ if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || param
 const stick = { on: false, x: 0, y: 0, mag: 0, id: null };
 { const el = document.getElementById('stick'), kn = document.getElementById('knob');
   const upd = (e) => { const r = el.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const m = Math.hypot(dx, dy), c = Math.min(1, m / R); if (m > 0) { dx = dx / m * c; dy = dy / m * c; } stick.x = dx; stick.y = dy; stick.mag = c; kn.style.transform = `translate(${dx * R * 0.7}px,${dy * R * 0.7}px)`; };
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); stick.id = e.pointerId; stick.on = true; upd(e); });
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {} stick.id = e.pointerId; stick.on = true; upd(e); });
   el.addEventListener('pointermove', (e) => { if (stick.on && e.pointerId === stick.id) upd(e); });
   const end = (e) => { if (e.pointerId !== stick.id) return; stick.on = false; stick.id = null; stick.mag = 0; kn.style.transform = ''; };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end); }
 const padState = new Map();
+let reverse = false;
 document.querySelectorAll('.btn').forEach((btn) => {
   const k = btn.dataset.k;
-  const down = (e) => { e.preventDefault(); btn.setPointerCapture?.(e.pointerId); padState.set(e.pointerId, k); keys[k] = true; btn.classList.add('on'); };
+  if (k === 'rev') { btn.addEventListener('pointerdown', (e) => { e.preventDefault(); reverse = !reverse; btn.classList.toggle('on', reverse); }); return; }
+  const down = (e) => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) {} padState.set(e.pointerId, k); keys[k] = true; btn.classList.add('on'); };
   const up = (e) => { if (padState.get(e.pointerId) === k) { padState.delete(e.pointerId); keys[k] = [...padState.values()].includes(k); btn.classList.toggle('on', keys[k]); } };
   btn.addEventListener('pointerdown', down); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
 });
@@ -239,7 +241,7 @@ class Game {
     const boosting = (keys.boost || this.nitroBoost > 0) && (this.nitro > 0.02 || this.nitroBoost > 0) && vf > -2; this.boostK += ((boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 8);
     this.nitro = Math.max(0, Math.min(1, this.nitro + (boosting && this.nitroBoost <= 0 ? -0.22 : boosting ? 0 : 0.12) * dt));
     let kt = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    if (stick.on) { if (stick.mag > 0.12) { let df = Math.atan2(stick.x, stick.y) - st.h; df = Math.atan2(Math.sin(df), Math.cos(df)); kt = Math.max(-1, Math.min(1, df * 2.6)); } keys.gas = stick.mag > 0.2; keys.brake = false; } else if (this.touchGas) keys.gas = false;
+    if (stick.on) { if (stick.mag > 0.12) { let df = Math.atan2(stick.x, stick.y) - st.h + (reverse ? Math.PI : 0); df = Math.atan2(Math.sin(df), Math.cos(df)); kt = Math.max(-1, Math.min(1, df * 2.6)) * (reverse ? -1 : 1); } keys.gas = !reverse && stick.mag > 0.2; keys.brake = reverse && stick.mag > 0.2; } else if (this.touchGas) keys.gas = false;
     this.touchGas = stick.on;
     const accelK = 1 + this.boostK * 0.9, maxK = 1 + this.boostK * 0.35;
     if (keys.gas || boosting) vf += (vf < 0 ? BRAKE : ACCEL * accelK * (1 - Math.max(0, vf) / (MAX_SPEED * maxK * 1.08))) * dt;
