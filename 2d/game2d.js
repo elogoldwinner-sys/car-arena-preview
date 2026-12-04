@@ -47,7 +47,8 @@ function addProp(type, x, y, size, rot = 0) {
 }
 const PADS = [];
 const MAP_ID = MAPS_USE[new URLSearchParams(location.search).get('map')] ? new URLSearchParams(location.search).get('map') : 'candy', MAP = MAPS_USE[MAP_ID];
-for (const p of MAP.props) addProp(...p);
+const FULL_OBST = new URLSearchParams(location.search).get('obst') === 'full';
+for (const p of (FULL_OBST || !MAP.propsLite) ? MAP.props : MAP.propsLite) addProp(...p);
 for (const [x, y] of MAP.pads) PADS.push({ x: W2(x), z: W2(y), t: 0 });
 const DEFAULT_LOOK = MAP.look;
 const START_Z = 19.0;
@@ -97,7 +98,8 @@ document.querySelectorAll('.btn').forEach((btn) => {
 });
 { const ids = Object.keys(MAPS_USE), nx = ids[(ids.indexOf(MAP_ID) + 1) % ids.length], u = (k, v) => { const q = new URLSearchParams(location.search); q.set(k, v); return '?' + q.toString(); };
   const mb = document.getElementById('mapbtn'); mb.textContent = 'Map: ' + MAP.name; mb.href = u('map', nx);
-  const qb = document.getElementById('quizbtn'); qb.textContent = QUIZ ? 'Quiz: on' : 'Quiz: off'; qb.href = u('quiz', QUIZ ? '0' : '1'); }
+  const qb = document.getElementById('quizbtn'); qb.textContent = QUIZ ? 'Quiz: on' : 'Quiz: off'; qb.href = u('quiz', QUIZ ? '0' : '1');
+  const ob = document.getElementById('obstbtn'); if (ob) { ob.textContent = FULL_OBST ? 'Obstacles: many' : 'Obstacles: few'; ob.href = u('obst', FULL_OBST ? 'few' : 'full'); } }
 document.getElementById('reset').addEventListener('click', () => game.reset());
 
 /* ---------- asset loading: real file first, embedded placeholder as fallback ---------- */
