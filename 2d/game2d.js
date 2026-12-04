@@ -72,7 +72,9 @@ const ASSETS = {
 const MAX_SPEED = 30, ACCEL = 26, BRAKE = 46, GRIP = 7.5, GRIP_HAND = 1.6, DRAG = 0.55, MAX_YAW = 2.35, CS = 1.6, CAR_R = 1.35 * CS;
 const params = new URLSearchParams(location.search);
 const POINT = params.get('ctrl') !== 'classic';   // default: point-to-go. ?ctrl=classic keeps the old steering for comparison
+const SPLIT = params.get('ctrl') === 'split';   // ?ctrl=split: upper half of the stick = forward + steer, lower half = reverse + steer
 if (POINT) document.body.classList.add('point');
+if (SPLIT) document.body.classList.add('split');
 const keys = { left: false, right: false, gas: false, brake: false, hand: false, boost: false, fire: false };
 
 /* ---------- input ---------- */
@@ -289,7 +291,25 @@ class Game {
   /* point-to-go: the stick (or the arrow keys / WASD) gives a world direction. The car turns toward it by itself (turn rate limited and
      slower at speed, so it cannot spin out), throttles by itself, brakes when released, slides a little on sharp turns, and backs
      off by itself when it is pushed against something. R / Q = manual reverse (the rear points toward the stick). */
+  splitInput(st, vf, dt) {
+    let sx = 0, act = false, mag = 0;
+    if (stick.on) { mag = Math.min(1, Math.hypot(stick.x, stick.y)); act = mag > 0.15; sx = Math.max(-1, Math.min(1, stick.x * 1.5)); if (Math.abs(stick.y) > 0.1) this.splitFwd = stick.y < 0; }
+    else { act = keys.gas || keys.brake; mag = act ? 1 : 0; sx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); if (keys.gas && !keys.brake) this.splitFwd = true; else if (keys.brake && !keys.gas) this.splitFwd = false; }
+    if (this.autoRev > 0) this.autoRev -= dt;
+    const fwd = this.splitFwd !== false && !(this.autoRev > 0), sp = Math.hypot(st.vx, st.vz); let tv = 0, yawT = 0, drift = false;
+    if (act) {
+      const sc = Math.max(0, Math.min(1, (mag - 0.15) / 0.5)), wmax = 5.0 - 2.8 * Math.min(1, sp / MAX_SPEED), pivot = 0.35 + 0.65 * Math.min(1, sp / 6);
+      yawT = -sx * wmax * pivot * (fwd ? 1 : -0.8);
+      if (fwd) { tv = MAX_SPEED * (0.3 + 0.7 * sc) * (1 - 0.3 * Math.abs(sx) * Math.min(1, sp / MAX_SPEED)); if (vf < -1) tv = 0; drift = Math.abs(sx) > 0.8 && sp > 16; }
+      else { tv = -9 * (0.5 + 0.5 * sc); if (vf > 1) tv = 0; }   // changing direction: brake to a near stop first
+      if (fwd && tv > 8 && sp < 2.5) { this.blockT = (this.blockT || 0) + dt; if (this.blockT > 0.5) { this.autoRev = 0.8; this.blockT = 0; } } else if (this.autoRev <= 0) this.blockT = 0;   // pushed against something: back off by itself
+    } else this.blockT = 0;
+    if (false) {
+    }
+    return { act, tv, yawT, drift };
+  }
   pointInput(st, vf, dt) {
+    if (SPLIT) return this.splitInput(st, vf, dt);
     let dx = 0, dz = 0, mag = 0;
     if (stick.on) { dx = stick.x; dz = stick.y; mag = Math.min(1, Math.hypot(dx, dz)); }
     else { dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); dz = (keys.brake ? 1 : 0) - (keys.gas ? 1 : 0); mag = dx || dz ? 1 : 0; }
