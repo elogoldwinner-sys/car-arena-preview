@@ -1,6 +1,8 @@
 import { PLACEHOLDERS } from './placeholder-assets.js';
 import { FLOOR } from './floor-asset.js';
 import { OBST, CAR } from './props-asset.js';
+import { MAPS } from './maps.js';
+import { Questions } from './questions.js';
 
 /* LingoBite Car Arena - 2.5D sprite prototype (solo).
    Fixed tilted top-down camera. The world is flat (x, z in metres). Floor art is drawn squashed vertically by K, cars and props
@@ -37,24 +39,11 @@ function addProp(type, x, y, size, rot = 0) {
   else if (type === 'cookie2') col([0, o.w / 2 - o.h / 2], [0, o.h / 2 - o.w / 2], 0.46 * o.w);
   else col([0, 0], [0, 0], 0.46 * o.w);   // everything else: one circle on the body (lollipop: head only, the stick is decoration)
 }
-addProp('cup_pink', 462, 242, 110, 0);
-addProp('wedge', 631, 258, 211, 0);
-addProp('donut', 800, 125, 110, 0);
-addProp('cup_choc', 795, 237, 110, 0);
-addProp('lolli', 1039, 212, 87, 0);
-addProp('cookie', 1018, 476, 110, 0);
-addProp('gummy', 1017, 616, 104, 0);
-addProp('cookie2', 1014, 767, 112, 0.3);
-addProp('donut', 240, 539, 110, 0);
-addProp('cup_pink', 232, 673, 110, 0);
-addProp('gummy', 233, 806, 104, 0);
-addProp('cup_choc', 448, 982, 110, 0);
-addProp('cookie', 438, 1101, 110, 0);
-addProp('wedge', 616, 1017, 211, 3.14159);
-addProp('cup_pink', 800, 989, 110, 0);
-addProp('cookie', 807, 1101, 110, 0);
-const PADS = [[334, 329],[918, 329],[341, 910],[913, 910],[253, 994],[1000, 994]].map(([x, y]) => ({ x: W2(x), z: W2(y), t: 0 }));
-const DEFAULT_LOOK = 'orig';
+const PADS = [];
+const MAP_ID = MAPS[new URLSearchParams(location.search).get('map')] ? new URLSearchParams(location.search).get('map') : 'candy', MAP = MAPS[MAP_ID];
+for (const p of MAP.props) addProp(...p);
+for (const [x, y] of MAP.pads) PADS.push({ x: W2(x), z: W2(y), t: 0 });
+const DEFAULT_LOOK = MAP.look;
 const START_Z = 19.0;
 const ARENA = 46;             // half-size of the arena in metres (floor art covers 92 x 92 m)
 const ASSETS = {
@@ -72,6 +61,7 @@ const ASSETS = {
 const MAX_SPEED = 30, ACCEL = 26, BRAKE = 46, GRIP = 7.5, GRIP_HAND = 1.6, DRAG = 0.55, MAX_YAW = 2.35, CS = 1.6, CAR_R = 1.35 * CS;
 const params = new URLSearchParams(location.search);
 const POINT = params.get('ctrl') !== 'classic';   // default: point-to-go. ?ctrl=classic keeps the old steering for comparison
+const QUIZ = params.get('quiz') !== '0';   // solo question mode (default). ?quiz=0 = pads give items directly
 const SPLIT = params.get('ctrl') !== 'point' && params.get('ctrl') !== 'classic';   // default: split (upper stick half = forward + steer, lower = reverse). ?ctrl=point or ?ctrl=classic for the others
 if (POINT) document.body.classList.add('point');
 if (SPLIT) document.body.classList.add('split');
@@ -99,6 +89,9 @@ document.querySelectorAll('.btn').forEach((btn) => {
   const up = (e) => { if (padState.get(e.pointerId) === k) { padState.delete(e.pointerId); keys[k] = [...padState.values()].includes(k); btn.classList.toggle('on', keys[k]); } };
   btn.addEventListener('pointerdown', down); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
 });
+{ const ids = Object.keys(MAPS), nx = ids[(ids.indexOf(MAP_ID) + 1) % ids.length], u = (k, v) => { const q = new URLSearchParams(location.search); q.set(k, v); return '?' + q.toString(); };
+  const mb = document.getElementById('mapbtn'); mb.textContent = 'Map: ' + MAP.name; mb.href = u('map', nx);
+  const qb = document.getElementById('quizbtn'); qb.textContent = QUIZ ? 'Quiz: on' : 'Quiz: off'; qb.href = u('quiz', QUIZ ? '0' : '1'); }
 document.getElementById('reset').addEventListener('click', () => game.reset());
 
 /* ---------- asset loading: real file first, embedded placeholder as fallback ---------- */
@@ -143,8 +136,8 @@ function makeFloor() {
 }
 function makeGrass() {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-  g.fillStyle = '#58b368'; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 1400; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(40,130,70,.35)' : 'rgba(150,230,120,.25)'; g.fillRect(Math.random() * S, Math.random() * S, 4, 4); }
+  g.fillStyle = MAP.grass || '#58b368'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 1400; i++) { g.fillStyle = Math.random() < 0.5 ? (MAP.grass ? 'rgba(90,20,50,.25)' : 'rgba(40,130,70,.35)') : (MAP.grass ? 'rgba(255,220,235,.3)' : 'rgba(150,230,120,.25)'); g.fillRect(Math.random() * S, Math.random() * S, 4, 4); }
   return c;
 }
 
@@ -175,11 +168,11 @@ class Game {
     this.st = { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 };
     this.cam = { x: 0, z: START_Z }; this.dust = []; this.sparks = []; this.rings = []; this._sh = new Map(); this.skids = []; this.nitro = 1; this.boostK = 0; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.oilDir = 1; this.queue = []; this.sel = 0; this.pickups = 0; this._fp = false; this.dprCap = 2; this.acc = 0; this.pp = null; this._qsig = ''; this.slowN = 0; this.shots = []; this.oils = []; this.padInfo = null; this.bots = [[-24, 6, 1], [24, -8, 2], [30, -22, 3.5]].slice(0, CONFIG.bots).map(([bx, bz, bh], i) => ({ x: bx, z: bz, h: bh, freeze: 0, vx: 0, vz: 0, spin: 0, slow: 0, dir: 1, img: this.botImgs[i], wp: null, wpT: 0, stuck: 0 })); this.bots.forEach((b) => this.pickWp(b)); this.hitPt = null; this.shake = 0; this.t0 = performance.now();
     const O = (type, x, z, r, extra = {}) => ({ type, x, z, r, wob: 0, ...extra });
-    this.obs = [];
+    this.obs = []; this.quiz = null; this.stats = { asked: 0, right: 0 }; this.questions = new Questions(); if (QUIZ) this.questions.loadLive();
     this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now(); this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
-  reset() { Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.queue = []; this.sel = 0; this.pickups = 0; for (const b of this.bots) { b.freeze = 0; b.spin = 0; b.slow = 0; } this.shots = []; this.oils = []; this.rings = []; for (const o of this.obs) o.wob = 0; }
+  reset() { this.stats = { asked: 0, right: 0 }; Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.queue = []; this.sel = 0; this.pickups = 0; for (const b of this.bots) { b.freeze = 0; b.spin = 0; b.slow = 0; } this.shots = []; this.oils = []; this.rings = []; for (const o of this.obs) o.wob = 0; }
   resize() {
     const dpr = Math.min(devicePixelRatio || 1, this.dprCap || 2), W = innerWidth, H = innerHeight;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.W = W; this.H = H; this.dpr = dpr;
@@ -222,6 +215,30 @@ class Game {
     b.wp = { x: 0, z: 0 }; b.wpT = 0;
   }
   splat(x, z, c, n = 14) { this.rings.push({ x, z, life: 1, k: 0.4, c }); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 9; this.sparks.push({ x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: 1, c }); } if (this.sparks.length > 160) this.sparks.splice(0, this.sparks.length - 160); }
+  /* ---- question phase (solo): the whole game freezes while the question is open. Correct = the pad's item, wrong or time out = nothing. ---- */
+  openQuiz(pad) {
+    if (this.quiz) return; const q = this.questions.next(); for (const k in keys) keys[k] = false;
+    this.quiz = { ...q, pad, t: CONFIG.questionTimerSec, done: false, pick: -1 };
+    const el = document.getElementById('quiz'); document.getElementById('qtext').textContent = q.q.replace('___', '_____');
+    const box = document.getElementById('qopts'); box.innerHTML = '';
+    q.opts.forEach((o, i) => { const b = document.createElement('button'); b.className = 'qopt'; b.textContent = o; b.addEventListener('click', () => this.answer(i)); box.appendChild(b); });
+    el.style.display = 'flex'; this.quizTick(0);
+  }
+  answer(i) {
+    const z = this.quiz; if (!z || z.done) return; z.done = true; z.pick = i; z.hold = 1.1;
+    const bs = document.querySelectorAll('#qopts .qopt'); bs.forEach((b, k) => { b.disabled = true; if (k === z.correct) b.classList.add('good'); else if (k === i) b.classList.add('bad'); });
+    this.qResult = i === z.correct;
+    document.getElementById('qmsg').textContent = i === z.correct ? 'Correct!' : (i < 0 ? 'Time is up. Answer: ' : 'Not this time. Answer: ') + z.opts[z.correct];
+    document.getElementById('qmsg').style.color = i === z.correct ? '#7dffa0' : '#ffd0d0';
+  }
+  quizTick(dt) {
+    const z = this.quiz; if (!z) return;
+    if (!z.done) { z.t -= dt; document.getElementById('qbar').style.width = Math.max(0, z.t / CONFIG.questionTimerSec * 100) + '%'; if (z.t <= 0) this.answer(-1); return; }
+    z.hold -= dt; if (z.hold > 0) return;
+    const pad = z.pad; pad.t = CONFIG.padRespawn; this.quiz = null; document.getElementById('quiz').style.display = 'none'; document.getElementById('qmsg').textContent = '';
+    this.stats.asked++; if (this.qResult) { this.stats.right++; this.grant(); }
+    this.last = performance.now(); this.acc = 0;
+  }
   toast(t) { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.style.opacity = 1; clearTimeout(this._tt); this._tt = setTimeout(() => { e.style.opacity = 0; }, 1400); }
   /* items: the queue holds item ids in collection order; fire uses the selected one (default: first collected) */
   grant() {   // hook: the question phase will call this only after a correct answer
@@ -243,7 +260,7 @@ class Game {
     // pads -> items (one pickup look; the item is revealed when it is collected). Full queue = the pad stays.
     for (const p of PADS) {
       if (p.t > 0) { p.t -= dt; continue; }
-      if (Math.hypot(st.x - p.x, st.z - p.z) < 3.4 && this.queue.length < CONFIG.queueMax) { if (this.grant()) { p.t = CONFIG.padRespawn; this.splat(p.x, p.z, '#ffd23f', 16); } }
+      if (Math.hypot(st.x - p.x, st.z - p.z) < 3.4 && this.queue.length < CONFIG.queueMax) { if (QUIZ) { this.openQuiz(p); this.splat(p.x, p.z, '#ffd23f', 16); } else if (this.grant()) { p.t = CONFIG.padRespawn; this.splat(p.x, p.z, '#ffd23f', 16); } }
     }
     // chocolate traps: heavy drag while a car is inside (no random spin). The owner is safe for a short grace; a shield blocks it.
     for (const o of this.oils) { o.life -= dt; o.grace -= dt;
@@ -526,6 +543,7 @@ class Game {
   }
   loop(now) {
     const raw = Math.max(0.0005, (now - this.last) / 1000); this.last = now; const dt = Math.min(0.1, raw), STEP = 1 / 120;
+    if (this.quiz) { this.quizTick(raw); this.acc = 0; this.draw(dt); requestAnimationFrame(this.loop); return; }
     this.acc += dt; let n = 0; if (!this.pp) this.snap();
     while (this.acc >= STEP && n < 8) { this.snap(); this.physics(STEP); this.acc -= STEP; n++; }
     if (n >= 8) this.acc = 0;
