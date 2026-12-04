@@ -5,17 +5,17 @@ import { PLACEHOLDERS } from './placeholder-assets.js';
    are upright sprites picked/placed by ground position. Every image is optional: drop a real file into ./assets/ with the name
    below and it replaces the placeholder automatically. Sizes and angles are described in ASSETS below. */
 
-const K = 0.75;               // vertical squash of the ground (camera tilt). Floor art is flat top-down; the game applies K.
+const K = Math.min(1, Math.max(0.55, parseFloat(new URLSearchParams(location.search).get('tilt')) || 1)); // 1 = straight top-down. ?tilt=0.75 squashes the ground to preview a tilted look.
 const ARENA = 46;             // half-size of the arena in metres (floor art covers 92 x 92 m)
 const ASSETS = {
-  // 4 x 4 grid, row-major, frame 0 = car facing the camera (screen down), then counter-clockwise on screen every 22.5 degrees.
-  car:    { src: 'assets/car.png',    grid: 4, frames: 16, ppm: 22, ax: 0.5, ay: 0.5, scale: 1 },
-  // single images, object's ground-contact point at (ax, ay) of the image
-  barrel_orange: { src: 'assets/barrel_orange.png', ppm: 22, ax: 0.5, ay: 0.5, scale: 1 },
-  barrel_teal:   { src: 'assets/barrel_teal.png',   ppm: 22, ax: 0.5, ay: 0.5, scale: 1 },
-  cone:   { src: 'assets/cone.png',   ppm: 22, ax: 0.5, ay: 0.5, scale: 1 },
-  pillar: { src: 'assets/pillar.png', ppm: 22, ax: 0.5, ay: 0.5, scale: 1 },
-  // flat top-down arena floor, square, covers the whole arena incl. its border (optional - a placeholder is drawn if missing)
+  // Player car: ONE straight top-down image, car pointing DOWN (headlights at the bottom). The game rotates it to the heading.
+  car:    { src: 'assets/car_top.png', mode: 'rotate', ppm: 90, ax: 0.5, ay: 0.5, scale: 1 },
+  // Props are optional images (top-down, ground centre at the image centre). Without a file they are drawn in code.
+  barrel_orange: { src: 'assets/barrel_orange.png', ppm: 50, ax: 0.5, ay: 0.5 },
+  barrel_teal:   { src: 'assets/barrel_teal.png',   ppm: 50, ax: 0.5, ay: 0.5 },
+  cone:   { src: 'assets/cone.png',   ppm: 50, ax: 0.5, ay: 0.5 },
+  pillar: { src: 'assets/pillar.png', ppm: 50, ax: 0.5, ay: 0.5 },
+  // Flat top-down arena floor, square, covering the whole arena including its border. A placeholder is drawn if missing.
   floor:  { src: 'assets/floor.png' }
 };
 
@@ -92,7 +92,7 @@ class Game {
   resize() {
     const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.W = W; this.H = H; this.dpr = dpr;
-    this.S = Math.max(9, Math.min(W / 30, H / 26));    // screen pixels per metre
+    this.S = Math.max(9, Math.min(W / 24, H / 20));    // screen pixels per metre
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
   }
   physics(dt) {
@@ -133,17 +133,27 @@ class Game {
       if (this.dust.length > 60) this.dust.shift();
     }
   }
-  drawSprite(key, x, z, headingFrame, sx = 1, sy = 1) {
-    const a = ASSETS[key], im = this.img[key]; if (!im) return;
-    const S = this.S, px = this.px(x), py = this.py(z);
-    let fw = im.width, fh = im.height, ox = 0, oy = 0;
-    if (a.grid) { fw = im.width / a.grid; fh = im.height / Math.ceil(a.frames / a.grid); ox = (headingFrame % a.grid) * fw; oy = Math.floor(headingFrame / a.grid) * fh; }
-    const k = (S / a.ppm) * (a.scale || 1), w = fw * k * sx, h = fh * k * sy;
-    this.g.drawImage(im, ox, oy, fw, fh, px - w * a.ax, py - h * a.ay, w, h);
+  drawSprite(key, x, z, heading) {
+    const a = ASSETS[key], im = this.img[key], g = this.g, S = this.S;
+    g.save(); g.translate(this.px(x), this.py(z)); g.scale(1, K);
+    if (im) {
+      const k = (S / a.ppm) * (a.scale || 1), w = im.width * k, h = im.height * k;
+      if (a.mode === 'rotate') g.rotate(-heading);   // heading grows counter-clockwise on screen, canvas rotation is clockwise
+      g.drawImage(im, -w * a.ax, -h * a.ay, w, h);
+    } else this.prop(key, S);
+    g.restore();
+  }
+  /* top-down placeholder props drawn in code */
+  prop(type, S) {
+    const g = this.g;
+    const ring = (r, fill, stroke, lw) => { g.beginPath(); g.arc(0, 0, r * S, 0, Math.PI * 2); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw * S; g.stroke(); } };
+    if (type === 'pillar') { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; g.lineTo(Math.cos(a) * 2.3 * S, Math.sin(a) * 2.3 * S); } g.closePath(); g.fillStyle = '#c9c3ff'; g.fill(); g.strokeStyle = '#ffd23f'; g.lineWidth = 0.4 * S; g.stroke(); ring(1.3, '#b5adf5', null); }
+    else if (type === 'cone') { g.fillStyle = '#ff5d2e'; g.fillRect(-0.55 * S, -0.55 * S, 1.1 * S, 1.1 * S); ring(0.42, '#ff7a45'); ring(0.22, '#ffffff'); ring(0.12, '#ff5d2e'); }
+    else { const c = type === 'barrel_teal' ? '#00b4d8' : '#ff8c1a'; ring(1.05, c, '#ffffff', 0.18); ring(0.62, null, 'rgba(255,255,255,.55)', 0.1); ring(0.2, 'rgba(255,255,255,.7)'); }
   }
   px(x) { return (x - this.cam.x) * this.S + this.W / 2; }
   py(z) { return (z - this.cam.z) * this.S * K + this.H / 2; }
-  shadow(x, z, r, alpha = 0.28) { const g = this.g; g.fillStyle = `rgba(20,10,60,${alpha})`; g.beginPath(); g.ellipse(this.px(x) + r * this.S * 0.12, this.py(z) + r * this.S * K * 0.08, r * this.S, r * this.S * K, 0, 0, Math.PI * 2); g.fill(); }
+  shadow(x, z, r, alpha = 0.28, ry = r, rot = 0) { const g = this.g; g.fillStyle = `rgba(20,10,60,${alpha})`; g.beginPath(); g.ellipse(this.px(x) + r * this.S * 0.12, this.py(z) + r * this.S * K * 0.08, r * this.S, ry * this.S * K, rot, 0, Math.PI * 2); g.fill(); }
   draw(dt) {
     const g = this.g, S = this.S, st = this.st, W = this.W, H = this.H;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -163,10 +173,8 @@ class Game {
     const list = this.obs.map((o) => ({ z: o.z, o })); list.push({ z: st.z, car: true }); list.sort((a, b) => a.z - b.z);
     for (const it of list) {
       if (it.car) {
-        this.shadow(st.x, st.z, 1.9, 0.3);
-        const N = ASSETS.car.frames, frame = ((Math.round(st.h / (Math.PI * 2) * N) % N) + N) % N;
-        const bob = Math.sin(performance.now() * 0.02) * 0.004 * Math.min(1, Math.abs(this.vf || 0) / 10);
-        this.drawSprite('car', st.x, st.z, frame, 1, 1 + bob);
+        this.shadow(st.x + 0.25, st.z + 0.25, 0.95, 0.28, 2.0, -st.h);
+        this.drawSprite('car', st.x, st.z, st.h);
         // dust in front of the car's layer when behind it in depth is fine for a prototype
       } else {
         const o = it.o; if (o.wob > 0.002) o.wob *= Math.exp(-dt * 4.2);
