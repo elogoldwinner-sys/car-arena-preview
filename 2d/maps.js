@@ -42,6 +42,7 @@ export const MAPS = {
     ]
   },
   strawberry: {
+    floorFile: 'art-floor-berry.js', wall: { cx: 627, cz: 621, hx: 504, hz: 489, r: 30 },   // user's strawberry floor: tiles span x 123..1131, y 133..1110
     name: 'Strawberry Land', look: 'berry', grass: '#e0709a',
     pads: [[625, 270], [250, 400], [1000, 400], [330, 760], [930, 760], [625, 1055]],
     propsLite: [
