@@ -20,7 +20,6 @@
   var enc = new TextEncoder();
 
   // ../lingotrace-repo/src/lib/certificate/template.ts
-  var import_meta = {};
   var LAYOUTS = {
     landscape: {
       w: 1123,
@@ -247,7 +246,7 @@
     if (name.trim() !== role.trim()) drawText(ctx, role, { x: cx, y: line + 39, size: 14, weight: 500, color, maxW: 236 });
   }
   async function drawBrand(ctx, z) {
-    const logo = await loadCorsImage(`${import_meta.env.BASE_URL}logo-256.png`).catch(() => null);
+    const logo = await loadCorsImage(`${"/"}logo-256.png`).catch(() => null);
     const text = "LingoTrace";
     ctx.font = `700 12px ${EN}`;
     ctx.direction = "ltr";
