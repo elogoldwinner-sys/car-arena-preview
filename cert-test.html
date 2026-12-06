@@ -26,6 +26,7 @@
       h: 794,
       pt: { w: 841.89, h: 595.28 },
       name: { cx: 561.5, base: 290, maxW: 540, size: 46 },
+      title: { cx: 561.5, base: 116, maxW: 320, size: 26 },
       reason: { cx: 561.5, base: 352, maxW: 560, size: 21, pitch: 29, maxLines: 3 },
       chips: { cx: 561.5, cy: 470, h: 28, maxW: 560 },
       badges: { cx: 561.5, cy: 516, maxW: 560 },
@@ -40,6 +41,7 @@
       h: 1123,
       pt: { w: 595.28, h: 841.89 },
       name: { cx: 397, base: 470, maxW: 600, size: 42 },
+      title: { cx: 397, base: 405, maxW: 500, size: 26 },
       reason: { cx: 397, base: 540, maxW: 560, size: 20, pitch: 28, maxLines: 3 },
       chips: { cx: 397, cy: 650, h: 28, maxW: 560 },
       badges: { cx: 397, cy: 698, maxW: 560 },
@@ -60,8 +62,8 @@
   var RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
   var FONTS_CSS = "https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Playfair+Display:ital,wght@0,500;0,700;1,400&display=swap";
   var LABELS = {
-    ar: { points: "\u0646\u0642\u0637\u0629", rank: (r, n) => `\u0627\u0644\u062A\u0631\u062A\u064A\u0628 ${r} \u0645\u0646 ${n}`, badges: "\u0627\u0644\u0623\u0648\u0633\u0645\u0629:", teacher: "\u0645\u0639\u0644\u0645 \u0627\u0644\u0645\u0627\u062F\u0629", principal: "\u0645\u062F\u064A\u0631 \u0627\u0644\u0645\u062F\u0631\u0633\u0629" },
-    en: { points: "Points", rank: (r, n) => `Class Rank ${r} of ${n}`, badges: "Badges:", teacher: "Subject Teacher", principal: "School Principal" }
+    ar: { title: "\u0634\u0647\u0627\u062F\u0629 \u062A\u0642\u062F\u064A\u0631", points: "\u0646\u0642\u0637\u0629", rank: (r, n) => `\u0627\u0644\u062A\u0631\u062A\u064A\u0628 ${r} \u0645\u0646 ${n}`, badges: "\u0627\u0644\u0623\u0648\u0633\u0645\u0629:", teacher: "\u0645\u0639\u0644\u0645 \u0627\u0644\u0645\u0627\u062F\u0629", principal: "\u0645\u062F\u064A\u0631 \u0627\u0644\u0645\u062F\u0631\u0633\u0629" },
+    en: { title: "CERTIFICATE OF APPRECIATION", points: "Points", rank: (r, n) => `Class Rank ${r} of ${n}`, badges: "Badges:", teacher: "Subject Teacher", principal: "School Principal" }
   };
   function loadCorsImage(url) {
     return new Promise((resolve, reject) => {
@@ -269,7 +271,7 @@
     const reason = data.reason.replace(/\s+/g, " ").trim();
     const [art] = await Promise.all([
       loadCorsImage(info.templateURL),
-      loadFonts(`${name} ${reason} ${info.teacherName} ${info.principalName} ${data.badges.map((b) => b.name).join(" ")} 0123456789`)
+      loadFonts(`${lang.title} ${name} ${reason} ${info.teacherName} ${info.principalName} ${data.badges.map((b) => b.name).join(" ")} 0123456789`)
     ]);
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(L.w * scale);
@@ -282,6 +284,7 @@
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(art, 0, 0, L.w, L.h);
     const color = info.textColor || DEFAULT_TEXT_COLOR;
+    drawText(ctx, lang.title, { x: L.title.cx, y: L.title.base, size: L.title.size, minSize: 12, weight: 700, color, maxW: L.title.maxW });
     drawText(ctx, name, { x: L.name.cx, y: L.name.base, size: L.name.size, minSize: 22, weight: 700, color, maxW: L.name.maxW });
     if (reason) {
       const fam = isRtl(reason) ? AR : EN;
@@ -311,18 +314,21 @@
 
   // entry.ts
   async function main() {
-    const canvas = await renderTemplateCanvas(
+    const base = {
+      points: 128,
+      rank: 2,
+      classSize: 28,
+      issuedAt: Date.now()
+    };
+    const ar = await renderTemplateCanvas(
       {
+        ...base,
         studentName: "\u0639\u0628\u062F\u0627\u0644\u0644\u0647 \u0645\u062D\u0645\u062F \u0627\u0644\u063A\u0627\u0645\u062F\u064A",
         reason: "\u0627\u0644\u062A\u0645\u064A\u0651\u0632 \u0641\u064A \u0627\u0644\u0645\u0634\u0627\u0631\u0643\u0629 \u0627\u0644\u0635\u0641\u064A\u0629 \u0648\u0627\u0644\u0633\u0644\u0648\u0643 \u0627\u0644\u062D\u0633\u0646",
-        points: 128,
-        rank: 2,
-        classSize: 28,
         badges: [
           { icon: "\u{1F31F}", name: "\u0645\u0634\u0627\u0631\u0643 \u0645\u062A\u0645\u064A\u0632" },
           { icon: "\u{1F4DA}", name: "\u0642\u0627\u0631\u0626 \u0646\u0634\u064A\u0637" }
         ],
-        issuedAt: Date.now(),
         info: {
           templateURL: window.ART_URL,
           orientation: "landscape",
@@ -337,8 +343,33 @@
       },
       1
     );
-    canvas.style.maxWidth = "100%";
-    document.body.appendChild(canvas);
+    ar.style.maxWidth = "100%";
+    document.body.appendChild(ar);
+    const en = await renderTemplateCanvas(
+      {
+        ...base,
+        studentName: "Alexander Johnson",
+        reason: "Outstanding participation and excellent behaviour",
+        badges: [
+          { icon: "\u{1F31F}", name: "Star Participant" },
+          { icon: "\u{1F4DA}", name: "Bookworm" }
+        ],
+        info: {
+          templateURL: window.ART_URL,
+          orientation: "landscape",
+          labelLang: "en",
+          textColor: "#0D3F7B",
+          principalName: "Mr. Khaled Al-Otaibi",
+          teacherName: "Ms. Sarah Ahmed",
+          showPrincipalSignature: true,
+          showStamp: false,
+          showTeacherSignature: true
+        }
+      },
+      1
+    );
+    en.style.maxWidth = "100%";
+    document.body.appendChild(en);
     document.title = "DONE";
   }
   main().catch((e) => {
