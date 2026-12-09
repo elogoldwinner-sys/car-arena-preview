@@ -1,6 +1,7 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car Arena - new cards preview</title>
+<script src="kids-art.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap" rel="stylesheet">
 <style>
   body { margin: 0; background: #f5f0e6; font-family: system-ui, sans-serif; padding: 18px; }
@@ -55,21 +56,21 @@
 </a>
 
 <h2>2 - Multiplayer section: new "Car Arena with friends" card, same purple family as the others</h2>
-<a class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="#">
+<a id="mp-treasure" class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="#">
   <span class="kg-art"></span>
   <div class="kg-body"><span class="kg-title">Treasure Hunt with friends</span>
     <p class="kg-desc">Open a live room (2-10 players). Race each other or hunt as a team.</p></div>
   <span class="kg-people"><svg viewBox="0 0 24 24" fill="#e4d6ff"><circle cx="9" cy="8" r="3.6"/><circle cx="17" cy="9.5" r="2.8"/><path d="M2 20c0-3.6 3.2-6 7-6s7 2.4 7 6zM16.2 14.2c3.2.2 5.8 2 5.8 4.8h-4.2c0-1.9-.6-3.5-1.6-4.8z"/></svg></span>
   <span class="kg-go"></span>
 </a>
-<a class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="#">
+<a id="mp-critter" class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="#">
   <span class="kg-art"></span>
   <div class="kg-body"><span class="kg-title">Critter Clash with friends</span>
     <p class="kg-desc">Open a live room (2-10 players). Two teams answer questions to earn their shots.</p></div>
   <span class="kg-people"><svg viewBox="0 0 24 24" fill="#e4d6ff"><circle cx="9" cy="8" r="3.6"/><circle cx="17" cy="9.5" r="2.8"/><path d="M2 20c0-3.6 3.2-6 7-6s7 2.4 7 6zM16.2 14.2c3.2.2 5.8 2 5.8 4.8h-4.2c0-1.9-.6-3.5-1.6-4.8z"/></svg></span>
   <span class="kg-go"></span>
 </a>
-<a class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="cars-mp/?combat=1&amp;mp=1">
+<a id="mp-car" class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="cars-mp/?combat=1&amp;mp=1">
   <span class="kg-art"></span>
   <div class="kg-body"><span class="kg-title">Car Arena with friends</span>
     <p class="kg-desc">Open a live room (2 players). Bump, collect orbs and answer to win.</p></div>
@@ -77,4 +78,9 @@
   <span class="kg-go"></span>
 </a>
 
+<script>
+  document.getElementById('mp-treasure').style.setProperty('--art', 'url(' + window.__KIDS_ART.treasure + ')');
+  document.getElementById('mp-critter').style.setProperty('--art', 'url(' + window.__KIDS_ART.critter + ')');
+  document.getElementById('mp-car').style.setProperty('--art', 'url(' + window.__KIDS_ART.car + ')');
+</script>
 </body></html>
