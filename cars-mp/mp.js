@@ -166,7 +166,7 @@ function wireNet(ca, ui) {
     else if (m.t === 'st' && MP.started) {
       MP.buf.push({ rt: performance.now(), ...m }); if (MP.buf.length > 30) MP.buf.shift();
       if (b) {
-        b.hp = m.hp; b.pts = m.pts;
+        b.hp = m.hp; b.pts = m.pts; if (m.dmg != null) b.dmg = m.dmg; if (m.right != null) b.right = m.right; if (m.asked != null) b.asked = m.asked;
         b.inv = (m.fl & 3) ? 1 : Math.min(b.inv, 0.01);
         b.quizTag = !!(m.fl & 2);
         if ((m.fl & 4) && !b.out) { b.out = true; b.rT = 1e9; b.hp = 0; }
@@ -304,7 +304,7 @@ function netTick(ca, g, now) {
     MP.lastSend = now;
     const st = g.st, fx = MP.myFx;
     const fl = (g.shield > 0 ? 1 : 0) | (g.quiz ? 2 : 0) | (g.myOut ? 4 : 0) | (fx.freeze > 0 ? 8 : 0) | (fx.spin > 0 ? 16 : 0) | (fx.slow > 0 ? 32 : 0);
-    MP.net.send({ t: 'st', x: +st.x.toFixed(2), z: +st.z.toFixed(2), h: +st.h.toFixed(3), vx: +st.vx.toFixed(2), vz: +st.vz.toFixed(2), hp: g.hp, pts: g.pts, fl });
+    MP.net.send({ t: 'st', x: +st.x.toFixed(2), z: +st.z.toFixed(2), h: +st.h.toFixed(3), vx: +st.vx.toFixed(2), vz: +st.vz.toFixed(2), hp: g.hp, pts: g.pts, dmg: Math.round(g.dmg * 100) / 100, right: g.stats.right, asked: g.stats.asked, fl });
   }
   if (MP.isHost && now - MP.lastClk >= 1000) { MP.lastClk = now; MP.net.send({ t: 'clk', left: g.timeLeft }); }
 }
