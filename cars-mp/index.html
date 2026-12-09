@@ -68,6 +68,9 @@
   #opts { position: fixed; top: 106px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; } #opts a { padding: 5px 10px; border-radius: 12px; background: rgba(30,20,90,.6); color: #fff; font: 700 12px system-ui, sans-serif; text-decoration: none; }
   @media (max-width: 520px) { #qtext { font-size: 19px; } .qopt { font-size: 17px; } }
   #fsbtn { border: 0; border-radius: 14px; padding: 6px 11px; font-size: 16px; font-weight: 800; background: rgba(255,255,255,.92); color: #2a1f78; touch-action: manipulation; }
+  #fsprompt { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: none; align-items: center; gap: 10px; z-index: 40; background: linear-gradient(180deg,#ffd23f,#ff9a1a); color: #3a2503; font: 800 17px system-ui, sans-serif; padding: 14px 24px; border-radius: 999px; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 6px 26px rgba(0,0,0,.5); touch-action: manipulation; cursor: pointer; white-space: nowrap; animation: fspulse 1.6s ease-in-out infinite; }
+  @keyframes fspulse { 0%,100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.07); } }
+  .embed #fsprompt, body.standalone #fsprompt { display: none !important; }
   body.standalone #fsbtn { display: none; }
   @media (max-height: 460px) { #quiz { padding-top: 8px; } #qcard { padding: 10px 12px 12px; } #qtop { margin-bottom: 6px; } #qtext { font-size: 16px; margin-bottom: 8px; } #qimg { max-height: 26vh; margin-bottom: 8px; } .qopt { min-height: 44px; padding: 8px 6px; font-size: 16px; border-width: 2px; } #qopts { gap: 8px; } #qmsg { margin-top: 8px; min-height: 20px; font-size: 15px; } }
   #hud { align-items: flex-start; } #toast { box-sizing: border-box; padding: 0 130px 0 24px; font-size: 20px; }
@@ -97,6 +100,7 @@
 <link rel="modulepreload" href="./game2d.js"></head>
 <body>
 <canvas id="view"></canvas>
+<div id="fsprompt" role="button">&#9974; Tap for full screen</div>
 <div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
 <div id="queue"></div><div id="shieldtag"></div><div id="toast"></div>
@@ -122,7 +126,7 @@
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script type="module" src="./game2d.js?v=8"></script>
-<script type="module" src="./mp.js?v=8"></script>
+<script type="module" src="./game2d.js?v=9"></script>
+<script type="module" src="./mp.js?v=9"></script>
 </body>
 </html>
