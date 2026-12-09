@@ -516,6 +516,10 @@ async function boot() {
   // lobby presence nudge: re-track every 3s until the match starts so a missed presence sync recovers
   const hb = setInterval(() => { if (MP.started || !MP.net || !MP.net.ch) { if (MP.started) clearInterval(hb); return; } sendLobbyRoster(); }, 3000);
   const auto = MPP_.get('room');
-  if (auto) joinRoom(auto);
+  if (auto) {
+    // shared link: prefill the code and wait - the joiner must type their name and tap Join first
+    ui.code.value = String(auto).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    try { ui.name.focus(); } catch (e) {}
+  }
 }
 boot();
