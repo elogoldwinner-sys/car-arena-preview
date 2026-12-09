@@ -10,6 +10,7 @@ const SB_URL = 'https://xjqdwehwdkscticckjwo.supabase.co';
 const SB_KEY = 'sb_publishable_SN4K06oq7xljgC3-UOPgRA_ZWzwS7Lw';
 
 window.MPDBG = { sent: 0, recv: 0, err: null };
+setTimeout(() => { try { window.MP = MP; } catch (e) {} }, 0);
 const MP = {
   on: false, started: false, over: false, isHost: false,
   id: 'p' + Math.random().toString(36).slice(2, 10),
@@ -35,7 +36,7 @@ class MpNet {
       });
       let done = false;
       const fail = () => { if (!done) { done = true; reject(new Error('Could not reach the room. Check the code and your connection.')); } };
-      const t = setTimeout(fail, 12000);
+      const t = setTimeout(fail, 20000);
       ch.subscribe((s) => { (window.MPDBG.sub = window.MPDBG.sub || []).push(s);
         if (s === 'SUBSCRIBED') ch.track(this.me).then(() => { if (done) return; done = true; clearTimeout(t); this.ch = ch; resolve(); });
         else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') { clearTimeout(t); fail(); }
@@ -101,17 +102,31 @@ function buildLobby(ca) {
 function wireNet(ca, ui) {
   const g = ca.getGame(), net = MP.net;
   net.onPlayers((list) => {
-    MP.players = list;
-    const meIn = list.some((p) => p.id === MP.id);
-    if (!meIn) return;
-    if (list.length > 2 && !MP.started) { ui.rc.style.display = 'none'; net.leave(); alert('Room is full.'); location.reload(); return; }
-    renderLobby(ca, ui);
-    if (MP.started && list.length < 2 && !MP.over) { g.toast(MP.otherName + ' left', 2000); setTimeout(() => { if (!MP.over) endMatch(ca, true); }, 2500); }
+    if (MP.isHost || MP.started) {
+      MP.players = list;
+      if (MP.net) MP.net.players = list;
+      const meIn = list.some((p) => p.id === MP.id);
+      if (!meIn) return;
+      if (list.length > 2 && !MP.started) { ui.rc.style.display = 'none'; net.leave(); alert('Room is full.'); location.reload(); return; }
+      if (!MP.started) renderLobby(ca, ui);
+      if (MP.started && list.length < 2 && !MP.over) { g.toast(MP.otherName + ' left', 2000); setTimeout(() => { if (!MP.over) endMatch(ca, true); }, 2500); }
+    }
   });
   net.onMessage((m) => {
     const b = g.bots[0];
-    if (m.t === 'hello' && MP.isHost && !MP.started) net.send({ t: 'lobby', map: ca.mapId() });
-    else if (m.t === 'lobby' && !MP.isHost) { g.setMap(m.map); renderLobby(ca, ui); }
+    if (m.t === 'hello' && MP.isHost && !MP.started) {
+      if (m.me && m.me.id && !MP.players.some((p) => p.id === m.me.id)) { MP.players.push(m.me); if (MP.net) MP.net.players = MP.players; renderLobby(ca, ui); }
+      net.send({ t: 'lobby', map: ca.mapId(), roster: MP.players.map((p) => ({ id: p.id, name: p.name, color: p.color, host: !!p.host })) });
+    }
+    else if (m.t === 'lobby' && !MP.isHost) {
+      g.setMap(m.map);
+      if (m.roster && m.roster.length) {
+        const meEntry = { id: MP.id, name: MP.name, color: MP.color, host: false };
+        MP.players = m.roster.some((r) => r.id === MP.id) ? m.roster.slice() : m.roster.concat([meEntry]);
+        if (MP.net) MP.net.players = MP.players;
+      }
+      renderLobby(ca, ui);
+    }
     else if (m.t === 'map' && !MP.isHost) { g.setMap(m.map); renderLobby(ca, ui); }
     else if (m.t === 'start') beginMatch(ca, ui, m);
     else if (m.t === 'st' && MP.started) {
@@ -246,7 +261,7 @@ function drawTags(g) {
     if (ctx.roundRect) ctx.roundRect(px - w / 2, py - 11, w, 22, 11); else ctx.rect(px - w / 2, py - 11, w, 22);
     ctx.fill(); ctx.fillStyle = col || '#fff'; ctx.fillText(txt, px, py + 1);
   };
-  tag(b.x, b.z, b.name + (b.quizTag ? ' · answering...' : ''));
+  tag(b.x, b.z, b.name + (b.quizTag ? ' Â· answering...' : ''));
   tag(g.st.x, g.st.z, 'You', '#ffe08a');
   ctx.restore();
 }
@@ -375,7 +390,7 @@ function installLoop() {
     netTick(ca, this, now);
     this._ft = (this._ft || 16) * 0.95 + raw * 1000 * 0.05; this._worst = Math.max((this._worst || 0) * 0.99, raw * 1000);
     if (this._ft > 28 && this.dprCap > 1) { this.slowN = (this.slowN || 0) + 1; if (this.slowN > 60) { this.dprCap = this.dprCap > 1.5 ? 1.5 : 1; this.slowN = 0; this._ft = 16; this.resize(); } } else this.slowN = 0;
-    if (ca.params.has('debug') || ca.params.has('fps')) { const e = document.getElementById('fps'); e.style.display = 'block'; e.textContent = Math.round(1000 / this._ft) + ' fps · frame ' + this._ft.toFixed(1) + ' ms · worst ' + this._worst.toFixed(0) + ' ms · steps ' + n + ' · dpr ' + this.dpr; }
+    if (ca.params.has('debug') || ca.params.has('fps')) { const e = document.getElementById('fps'); e.style.display = 'block'; e.textContent = Math.round(1000 / this._ft) + ' fps Â· frame ' + this._ft.toFixed(1) + ' ms Â· worst ' + this._worst.toFixed(0) + ' ms Â· steps ' + n + ' Â· dpr ' + this.dpr; }
     requestAnimationFrame(this.loop);
   };
   // the engine binds loop onto the instance in its constructor (this.loop = this.loop.bind(this)),
@@ -413,19 +428,35 @@ async function boot() {
     MP.name = myName(); MP.isHost = false; MP.code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
     if (MP.code.length !== 5) { ui.err.textContent = 'Enter the 5-letter room code.'; return; }
     ui.err.textContent = 'Joining...';
-    let attempt = 0;
+    let attempt = 0, gen = 0;
+    const roomMsg = (t) => { const rm = document.getElementById('roommsg'); if (rm) rm.textContent = t; };
     const tryJoin = async () => {
       attempt++;
+      const myGen = ++gen;
+      MP.players = [];
       if (MP.net) MP.net.leave();
       window.__mpnet = MP.net = new MpNet(MP.code, { id: MP.id, name: MP.name, color: MP.color, host: false, joinedAt: Date.now(), locked: false });
-      try { await MP.net.connect(); } catch (e) { if (attempt < 4 && !MP.started) { ui.err.textContent = 'Retrying...'; setTimeout(tryJoin, 1200); } else ui.err.textContent = e.message; return; }
+      try { await MP.net.connect(); } catch (e) {
+        if (myGen !== gen) return;
+        if (attempt < 6 && !MP.started) { ui.err.textContent = 'Retrying...'; roomMsg('Reconnecting...'); setTimeout(() => { if (myGen === gen) tryJoin(); }, 2500); }
+        else { ui.err.textContent = e.message; roomMsg(e.message); }
+        return;
+      }
+      if (myGen !== gen) { MP.net.leave(); return; }
       ui.err.textContent = '';
       wireNet(ca, ui);
-      MP.net.send({ t: 'hello' });
+      MP.net.send({ t: 'hello', me: { id: MP.id, name: MP.name, color: MP.color, host: false } });
       document.getElementById('startcard').style.display = 'none';
       ui.rc.style.display = 'flex'; renderLobby(ca, ui);
-      // watchdog: if the room still doesn't see us both shortly, reconnect and try again
-      setTimeout(() => { if (!MP.started && !MP.over && MP.players.length < 2 && attempt < 4) { ui.err.textContent = 'Reconnecting...'; tryJoin(); } }, 6000);
+      // nudge instead of storm: re-track + re-hello while the roster is incomplete; full reconnect only after ~30s
+      let nudges = 0;
+      const nudge = setInterval(() => {
+        if (myGen !== gen || MP.started || MP.over || MP.players.length >= 2) { clearInterval(nudge); if (MP.players.length >= 2) roomMsg(''); return; }
+        nudges++;
+        if (nudges <= 4 && MP.net && MP.net.ch) { roomMsg('Still connecting...'); MP.net.send({ t: 'hello', me: { id: MP.id, name: MP.name, color: MP.color, host: false } }); }
+        else if (attempt < 6) { clearInterval(nudge); roomMsg('Reconnecting...'); tryJoin(); }
+        else { clearInterval(nudge); roomMsg('Still no connection. Leave and join again.'); }
+      }, 6000);
     };
     tryJoin();
   };
@@ -441,7 +472,7 @@ async function boot() {
   };
   ui.leave.onclick = () => { if (MP.net) MP.net.leave(); location.reload(); };
   // lobby presence nudge: re-track every 3s until the match starts so a missed presence sync recovers
-  const hb = setInterval(() => { if (MP.started || !MP.net || !MP.net.ch) { if (MP.started) clearInterval(hb); return; } MP.net.update({ hb: Date.now() }); if (MP.isHost) MP.net.send({ t: 'lobby', map: ca.mapId() }); }, 3000);
+  const hb = setInterval(() => { if (MP.started || !MP.net || !MP.net.ch) { if (MP.started) clearInterval(hb); return; } if (MP.isHost) MP.net.send({ t: 'lobby', map: ca.mapId(), roster: MP.players.map((p) => ({ id: p.id, name: p.name, color: p.color, host: !!p.host })) }); }, 3000);
   const auto = MPP_.get('room');
   if (auto) joinRoom(auto);
 }
