@@ -97,8 +97,9 @@ const keys = { left: false, right: false, gas: false, brake: false, hand: false,
 
 /* ---------- input ---------- */
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ShiftLeft: 'boost', ShiftRight: 'boost', KeyF: 'fire', KeyE: 'fire', Enter: 'fire' };
-addEventListener('keydown', (e) => { if (e.code === 'KeyQ') { reverse = !reverse; const rb = document.getElementById('revbtn'); if (rb) rb.classList.toggle('on', reverse); } if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
-addEventListener('keyup', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
+const typingInField = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+addEventListener('keydown', (e) => { if (typingInField(e)) return; if (e.code === 'KeyQ') { reverse = !reverse; const rb = document.getElementById('revbtn'); if (rb) rb.classList.toggle('on', reverse); } if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
+addEventListener('keyup', (e) => { if (typingInField(e)) return; if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || params.has('touch')) document.body.classList.add('touch');
 const stick = { on: false, x: 0, y: 0, mag: 0, id: null };
