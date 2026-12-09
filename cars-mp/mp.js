@@ -261,7 +261,7 @@ function drawTags(g) {
     if (ctx.roundRect) ctx.roundRect(px - w / 2, py - 11, w, 22, 11); else ctx.rect(px - w / 2, py - 11, w, 22);
     ctx.fill(); ctx.fillStyle = col || '#fff'; ctx.fillText(txt, px, py + 1);
   };
-  tag(b.x, b.z, b.name + (b.quizTag ? ' Â· answering...' : ''));
+  tag(b.x, b.z, b.name + (b.quizTag ? ' · answering...' : ''));
   tag(g.st.x, g.st.z, 'You', '#ffe08a');
   ctx.restore();
 }
@@ -390,7 +390,7 @@ function installLoop() {
     netTick(ca, this, now);
     this._ft = (this._ft || 16) * 0.95 + raw * 1000 * 0.05; this._worst = Math.max((this._worst || 0) * 0.99, raw * 1000);
     if (this._ft > 28 && this.dprCap > 1) { this.slowN = (this.slowN || 0) + 1; if (this.slowN > 60) { this.dprCap = this.dprCap > 1.5 ? 1.5 : 1; this.slowN = 0; this._ft = 16; this.resize(); } } else this.slowN = 0;
-    if (ca.params.has('debug') || ca.params.has('fps')) { const e = document.getElementById('fps'); e.style.display = 'block'; e.textContent = Math.round(1000 / this._ft) + ' fps Â· frame ' + this._ft.toFixed(1) + ' ms Â· worst ' + this._worst.toFixed(0) + ' ms Â· steps ' + n + ' Â· dpr ' + this.dpr; }
+    if (ca.params.has('debug') || ca.params.has('fps')) { const e = document.getElementById('fps'); e.style.display = 'block'; e.textContent = Math.round(1000 / this._ft) + ' fps · frame ' + this._ft.toFixed(1) + ' ms · worst ' + this._worst.toFixed(0) + ' ms · steps ' + n + ' · dpr ' + this.dpr; }
     requestAnimationFrame(this.loop);
   };
   // the engine binds loop onto the instance in its constructor (this.loop = this.loop.bind(this)),
