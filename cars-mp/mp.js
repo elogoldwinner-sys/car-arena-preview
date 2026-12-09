@@ -24,7 +24,8 @@ class MpNet {
   constructor(code, me) { this.code = code; this.me = me; this.msgCbs = new Set(); this.plCbs = new Set(); this.ch = null; }
   connect() {
     return new Promise((resolve, reject) => {
-      const ch = window.supabase.createClient(SB_URL, SB_KEY).channel('cars:' + this.code, { config: { broadcast: { self: false }, presence: { key: this.me.id } } });
+      const sbc = window.supabase.createClient(SB_URL, SB_KEY); window.MPDBG.sbState = () => sbc.realtime.connectionState();
+      const ch = sbc.channel('cars:' + this.code, { config: { broadcast: { self: false }, presence: { key: this.me.id } } });
       this.sbc = ch;
       ch.on('broadcast', { event: 'm' }, ({ payload }) => { window.MPDBG.recv++; this.msgCbs.forEach((cb) => cb(payload)); });
       ch.on('presence', { event: 'sync' }, () => {
@@ -35,7 +36,7 @@ class MpNet {
       let done = false;
       const fail = () => { if (!done) { done = true; reject(new Error('Could not reach the room. Check the code and your connection.')); } };
       const t = setTimeout(fail, 12000);
-      ch.subscribe((s) => {
+      ch.subscribe((s) => { (window.MPDBG.sub = window.MPDBG.sub || []).push(s);
         if (s === 'SUBSCRIBED') ch.track(this.me).then(() => { if (done) return; done = true; clearTimeout(t); this.ch = ch; resolve(); });
         else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') { clearTimeout(t); fail(); }
       });
@@ -401,7 +402,7 @@ async function boot() {
   const hostRoom = async () => {
     MP.name = myName(); MP.isHost = true; MP.code = makeCode();
     ui.err.textContent = 'Creating room...';
-    MP.net = new MpNet(MP.code, { id: MP.id, name: MP.name, color: MP.color, host: true, joinedAt: Date.now(), locked: false });
+    window.__mpnet = MP.net = new MpNet(MP.code, { id: MP.id, name: MP.name, color: MP.color, host: true, joinedAt: Date.now(), locked: false });
     try { await MP.net.connect(); } catch (e) { ui.err.textContent = e.message; return; }
     ui.err.textContent = '';
     wireNet(ca, ui);
@@ -412,13 +413,21 @@ async function boot() {
     MP.name = myName(); MP.isHost = false; MP.code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
     if (MP.code.length !== 5) { ui.err.textContent = 'Enter the 5-letter room code.'; return; }
     ui.err.textContent = 'Joining...';
-    MP.net = new MpNet(MP.code, { id: MP.id, name: MP.name, color: MP.color, host: false, joinedAt: Date.now(), locked: false });
-    try { await MP.net.connect(); } catch (e) { ui.err.textContent = e.message; return; }
-    ui.err.textContent = '';
-    wireNet(ca, ui);
-    MP.net.send({ t: 'hello' });
-    document.getElementById('startcard').style.display = 'none';
-    ui.rc.style.display = 'flex'; renderLobby(ca, ui);
+    let attempt = 0;
+    const tryJoin = async () => {
+      attempt++;
+      if (MP.net) MP.net.leave();
+      window.__mpnet = MP.net = new MpNet(MP.code, { id: MP.id, name: MP.name, color: MP.color, host: false, joinedAt: Date.now(), locked: false });
+      try { await MP.net.connect(); } catch (e) { if (attempt < 4 && !MP.started) { ui.err.textContent = 'Retrying...'; setTimeout(tryJoin, 1200); } else ui.err.textContent = e.message; return; }
+      ui.err.textContent = '';
+      wireNet(ca, ui);
+      MP.net.send({ t: 'hello' });
+      document.getElementById('startcard').style.display = 'none';
+      ui.rc.style.display = 'flex'; renderLobby(ca, ui);
+      // watchdog: if the room still doesn't see us both shortly, reconnect and try again
+      setTimeout(() => { if (!MP.started && !MP.over && MP.players.length < 2 && attempt < 4) { ui.err.textContent = 'Reconnecting...'; tryJoin(); } }, 6000);
+    };
+    tryJoin();
   };
   ui.host.onclick = hostRoom;
   ui.join.onclick = () => joinRoom(ui.code.value);
