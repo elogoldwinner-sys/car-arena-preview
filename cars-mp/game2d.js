@@ -135,7 +135,15 @@ document.querySelectorAll('.btn').forEach((btn) => {
       if (req) { await req.call(de, { navigationUI: 'hide' }); return; }
     } catch (e) { /* fall through to the hint */ }
     if (window.__game) { const b = document.getElementById('banner'); b.textContent = 'iPhone: Share > Add to Home Screen'; b.style.opacity = 1; clearTimeout(b._t); b._t = setTimeout(() => { b.style.opacity = 0; }, 5000); }
-  }); }
+  });
+  const pp = document.getElementById('fsprompt');
+  if (pp && !standalone && !EMBED) {
+    const hideP = () => { pp.style.display = 'none'; };
+    document.addEventListener('fullscreenchange', () => { if (inFs()) hideP(); });
+    setTimeout(() => { if (!inFs()) pp.style.display = 'flex'; }, 700);
+    setTimeout(hideP, 15000);
+    pp.addEventListener('click', () => { hideP(); if (fb) fb.click(); });
+  } }
 document.getElementById('reset').addEventListener('click', () => game.reset());
 
 /* ---------- asset loading: real file first, embedded placeholder as fallback ---------- */
@@ -289,7 +297,8 @@ class Game {
     let place = 0;
     if (COMBAT) { const order = this.standings(), ord = ['1st', '2nd', '3rd', '4th']; place = order.find((c) => c.me).place;
       document.getElementById('endrank').innerHTML = order.map((c, i) => '<div class="rk' + (c.me ? ' me' : '') + '"><b>' + ord[c.place - 1] + '</b><span>' + c.name + '</span><i>' + (c.pts + (c.pts === 1 ? ' hit' : ' hits')) + '</i></div>').join('');
-      document.getElementById('endttl').textContent = (this.timeUp ? 'Time is up! ' : '') + (place === 1 ? 'You win!' : 'You finished ' + ord[place - 1]); }
+      const draw = order.filter((c) => c.place === 1).length > 1;
+      document.getElementById('endttl').textContent = (this.timeUp ? 'Time is up! ' : '') + (draw ? "It's a draw!" : place === 1 ? 'You win!' : 'You finished ' + ord[place - 1]); }
     el.style.display = 'flex';
     if (EMBED) parent.postMessage({ type: 'car-arena:end', correct: s.right, total: s.asked, place }, location.origin);   // the score goes to Play right away; Finish only moves on
     document.getElementById('endbtn').onclick = () => { document.getElementById('endbtn').disabled = true; parent.postMessage({ type: 'car-arena:finish', correct: s.right, total: s.asked, place }, location.origin); };
@@ -324,8 +333,9 @@ class Game {
   respawnBot(b) { this.pickWp(b); const w = b.wp; b.x = w.x; b.z = w.z; b.vx = b.vz = 0; b.hp = HP_MAX; b.out = false; b.inv = 2; this.pickWp(b); this.splat(b.x, b.z, '#ffffff', 14); }
   /* places: cars still running first (more hit points first), then the disabled ones, the last to go out ranks higher */
   standings() {
-    const cars = [{ name: 'You', me: true, pts: this.pts, right: this.stats.right, dmg: this.dmg, deaths: this.deaths, lh: this.lhMe }, ...this.bots.map((b) => ({ name: b.name, pts: b.pts, right: 0, dmg: b.dmg, deaths: b.deaths, lh: b.lh }))];
-    const cmp = (a, b) => b.pts - a.pts || a.dmg - b.dmg || b.right - a.right;
+    const cars = [{ name: 'You', me: true, pts: this.pts, right: this.stats.right, asked: this.stats.asked, dmg: this.dmg, deaths: this.deaths, lh: this.lhMe }, ...this.bots.map((b) => ({ name: b.name, pts: b.pts, right: b.right || 0, asked: b.asked, dmg: b.dmg, deaths: b.deaths, lh: b.lh }))];
+    const mis = (c) => c.asked == null ? 1e9 : c.asked - c.right;
+    const cmp = (a, b) => b.pts - a.pts || mis(a) - mis(b);
     cars.sort(cmp); cars.forEach((c, i) => { c.place = i && !cmp(cars[i - 1], c) ? cars[i - 1].place : i + 1; });
     return cars;
   }
