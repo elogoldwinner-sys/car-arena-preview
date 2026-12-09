@@ -69,6 +69,11 @@ body.mp #reset, body.mp #opts, body.mp #hint { display: none !important; }
 #mpready.on { background: #1d9e5f !important; }
 .rdy { font: 800 11px system-ui, sans-serif; padding: 2px 8px; border-radius: 999px; background: #eee; color: #888; }
 .rdy.on { background: #d9f5e7; color: #1d9e5f; }
+#roomcolors { display: flex; gap: 8px; justify-content: center; margin: 2px 0 12px; }
+#roomcolors .cdot2 { width: 28px; height: 28px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
+#roomcolors .cdot2.on { border-color: #2a1f78; }
+#roomcolors .cdot2.taken { opacity: .25; cursor: not-allowed; }
+#colorttl { font: 700 12px system-ui, sans-serif; color: #6a6a8a; margin-bottom: 6px; }
 #mpcount { display: none; position: fixed; inset: 0; z-index: 40; align-items: center; justify-content: center; pointer-events: none; color: #fff; font: 900 110px system-ui, sans-serif; text-shadow: 0 6px 30px rgba(0,0,0,.5); }
 #mplink { font: 600 12px system-ui, sans-serif; color: #4a2fc4; word-break: break-all; margin-bottom: 10px; cursor: pointer; text-decoration: underline; }
 `;
@@ -93,7 +98,7 @@ function buildLobby(ca) {
   document.getElementById('mapttl').style.display = 'none'; document.getElementById('mapdots').style.display = 'none';
 
   const rc = el('div', 'roomcard'); const rb = el('div', 'roombox');
-  rb.innerHTML = '<div id="starttl">Online room</div><div id="roomcode"></div><div id="mplink"></div><div id="roomsub"></div><div id="roster"></div><div id="roommap"></div><div id="roommsg"></div>';
+  rb.innerHTML = '<div id="starttl">Online room</div><div id="roomcode"></div><div id="mplink"></div><div id="roomsub"></div><div id="roster"></div><div id="colorttl">Car color - first come, first served</div><div id="roomcolors"></div><div id="roommap"></div><div id="roommsg"></div>';
   const go = el('button', 'roomgo', 'Start match'); go.className = 'mpbtn'; go.style.display = 'none';
   const rdy = el('button', 'mpready', "I'm READY"); rdy.className = 'mpbtn alt';
   const leave = el('button', 'roomleave', 'Leave'); leave.className = 'mpbtn alt'; leave.style.marginLeft = '8px';
@@ -153,6 +158,10 @@ function wireNet(ca, ui) {
       const p = MP.players.find((x) => x.id === m.id);
       if (p) { p.ready = !!m.ready; if (MP.net) MP.net.players = MP.players; renderLobby(ca, ui); sendLobbyRoster(); }
     }
+    else if (m.t === 'color' && MP.isHost && !MP.started) {
+      const p = MP.players.find((x) => x.id === m.id);
+      if (p) { p.color = m.color | 0; renderLobby(ca, ui); sendLobbyRoster(); }
+    }
     else if (m.t === 'start') beginMatch(ca, ui, m);
     else if (m.t === 'st' && MP.started) {
       MP.buf.push({ rt: performance.now(), ...m }); if (MP.buf.length > 30) MP.buf.shift();
@@ -198,6 +207,27 @@ function renderLobby(ca, ui) {
   const rm0 = document.getElementById('roommsg');
   if (!MP.started && MP.players.length >= 2 && !allRdy) rm0.textContent = MP.isHost ? 'Everyone must tap READY before you can start.' : 'Tap READY so the host can start.';
   else if (!MP.started && allRdy) rm0.textContent = MP.isHost ? 'Everyone is READY - start when you like!' : 'All set! Waiting for the host to start...';
+  // color picker: earlier joiners' colors are locked for later players
+  const COLCSS = ['#19c6c6', '#3a78f2', '#e63946', '#ff8c1a', '#ffd23f', '#9b59d6'];
+  const rc0 = document.getElementById('roomcolors'); rc0.innerHTML = '';
+  const myIdx = MP.players.findIndex((p) => p.id === MP.id);
+  const taken = new Set(MP.players.slice(0, Math.max(0, myIdx)).map((p) => p.color));
+  COLCSS.forEach((hex, i) => {
+    const d = el('button', null, ''); d.className = 'cdot2'; d.style.background = hex;
+    const isTaken = taken.has(i);
+    const isMine = meEntry && meEntry.color === i;
+    if (isMine) d.classList.add('on');
+    if (isTaken && !isMine) { d.classList.add('taken'); d.disabled = true; d.title = 'Taken'; }
+    else d.onclick = () => {
+      if (meEntry) meEntry.color = i;
+      MP.color = i;
+      try { localStorage.setItem('ca-color', String(i)); } catch (e) {}
+      if (MP.isHost) sendLobbyRoster();
+      else if (MP.net) MP.net.send({ t: 'color', id: MP.id, color: i });
+      renderLobby(ca, ui);
+    };
+    rc0.appendChild(d);
+  });
   const rm = document.getElementById('roommap');
   if (MP.isHost) {
     rm.innerHTML = '';
