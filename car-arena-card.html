@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Arena - new cards preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #f5f0e6; font-family: system-ui, sans-serif; padding: 18px; }
+  h2 { font: 800 15px system-ui; color: #555; margin: 22px 4px 8px; }
+  .kid-game-card {
+    --s: 1; --ch: 9.5rem; --ar: 1.5; --aw: calc(var(--ch) * var(--ar) * var(--s));
+    min-height: calc(var(--ch) * var(--s));
+    background: radial-gradient(60% 120% at 82% 118%, #ffffff29, transparent 60%),
+                radial-gradient(50% 90% at 58% -18%, #ffffff24, transparent 62%),
+                linear-gradient(100deg, var(--c1) 0%, var(--c2) 42%, var(--c3) 100%);
+    color: #fff; border: 0; border-radius: 1.7rem; padding: 0; display: block; position: relative;
+    overflow: hidden; box-shadow: 0 12px 22px -14px #132e6c8c, inset 0 2px #ffffff47;
+    max-width: 640px; text-decoration: none; margin-bottom: 1.1rem;
+  }
+  .kg-art { width: var(--aw); height: calc(var(--ch) * var(--s)); background: var(--art) left center / 100% 100% no-repeat;
+    position: absolute; top: 50%; left: 0; transform: translateY(-50%);
+    -webkit-mask-image: linear-gradient(#0000 0, #000 5%, #000 95%, #0000 100%);
+    mask-image: linear-gradient(#0000 0, #000 5%, #000 95%, #0000 100%); }
+  .kg-body { padding: 1.05rem 5.2rem 1.15rem calc(var(--aw) + .6rem); position: relative; }
+  .kg-title { color: var(--ink); background: #fff; border-radius: 9999px; margin: 0; padding: .18rem 1.15rem .24rem;
+    font-family: "Baloo 2", Georgia, serif; font-size: 1.3rem; font-weight: 800; line-height: 1.35;
+    display: inline-block; position: relative; box-shadow: 0 3px #0000001a; }
+  .kg-desc { color: #fff; text-shadow: 0 1px 2px #00000038; margin: .6rem 0 0; font-size: .98rem; font-weight: 700; line-height: 1.3; }
+  .kg-go { background: var(--go) center / contain no-repeat; filter: drop-shadow(0 3px 3px #0000002e);
+    width: 3.1rem; height: 3.1rem; position: absolute; bottom: .95rem; right: 1.15rem; }
+  .kg-people { opacity: .45; width: 2.4rem; height: 2.4rem; position: absolute; top: 50%; right: 5.4rem; transform: translateY(-50%); }
+  .kg-people svg { width: 100%; height: 100%; }
+  /* solo Car Arena card: orange, arrow recolored to the Treasure Hunt warm-card pattern */
+  .kid-game-card[data-game=car-arena] { --c1: #ff8a3d; --c2: #f2662b; --c3: #ff9a4d; --ink: #8a1230; }
+  /* multiplayer friends cards: exact production purple */
+  .kid-game-card[data-game=friends] { --ch: 5.6rem; --ar: 3.126; --c1: #986efb; --c2: #a474fc; --c3: #ab62fc; --ink: #5b1fb3; }
+  .kid-game-card[data-game=friends] .kg-body { padding-right: 9.4rem; }
+  @media (max-width: 639px) {
+    .kid-game-card { --s: 1; flex-direction: column; min-height: 0; display: flex; }
+    .kg-art { width: 100%; height: auto; aspect-ratio: var(--ar); background-position: 50%; background-size: 100% 100%;
+      flex: none; position: relative; top: auto; left: auto; transform: none;
+      -webkit-mask-image: linear-gradient(#000 0, #000 88%, #0000 100%); mask-image: linear-gradient(#000 0, #000 88%, #0000 100%); }
+    .kg-body { padding: .1rem 4.6rem 1.1rem 1.1rem; }
+    .kg-title { font-size: 1.2rem; }
+    .kg-go { width: 3rem; height: 3rem; bottom: .9rem; right: 1rem; }
+    .kg-people { display: none; }
+    .kid-game-card[data-game=friends] .kg-body { padding-right: 4.6rem; }
+  }
+</style></head><body>
+
+<h2>1 - Car Arena solo card: arrow now matches the orange card (was blue)</h2>
+<a class="kid-game-card" data-game="car-arena" style="--art:url(https://play.lingobite.org/kid/1-card-car-arena.webp); --go:url(https://play.lingobite.org/kid/go-treasure-hunt.webp)" href="2d/?combat=1">
+  <span class="kg-art"></span>
+  <div class="kg-body"><span class="kg-title">Car Arena</span>
+    <p class="kg-desc">Drive around a candy arena, collect question orbs and answer to earn weapons and boosts. Solo, any set.</p></div>
+  <span class="kg-go"></span>
+</a>
+
+<h2>2 - Multiplayer section: new "Car Arena with friends" card, same purple family as the others</h2>
+<a class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="#">
+  <span class="kg-art"></span>
+  <div class="kg-body"><span class="kg-title">Treasure Hunt with friends</span>
+    <p class="kg-desc">Open a live room (2-10 players). Race each other or hunt as a team.</p></div>
+  <span class="kg-people"><svg viewBox="0 0 24 24" fill="#e4d6ff"><circle cx="9" cy="8" r="3.6"/><circle cx="17" cy="9.5" r="2.8"/><path d="M2 20c0-3.6 3.2-6 7-6s7 2.4 7 6zM16.2 14.2c3.2.2 5.8 2 5.8 4.8h-4.2c0-1.9-.6-3.5-1.6-4.8z"/></svg></span>
+  <span class="kg-go"></span>
+</a>
+<a class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="#">
+  <span class="kg-art"></span>
+  <div class="kg-body"><span class="kg-title">Critter Clash with friends</span>
+    <p class="kg-desc">Open a live room (2-10 players). Two teams answer questions to earn their shots.</p></div>
+  <span class="kg-people"><svg viewBox="0 0 24 24" fill="#e4d6ff"><circle cx="9" cy="8" r="3.6"/><circle cx="17" cy="9.5" r="2.8"/><path d="M2 20c0-3.6 3.2-6 7-6s7 2.4 7 6zM16.2 14.2c3.2.2 5.8 2 5.8 4.8h-4.2c0-1.9-.6-3.5-1.6-4.8z"/></svg></span>
+  <span class="kg-go"></span>
+</a>
+<a class="kid-game-card" data-game="friends" style="--art:url(https://play.lingobite.org/kid/card-friends.webp); --go:url(https://play.lingobite.org/kid/go-friends.webp)" href="cars-mp/?combat=1&amp;mp=1">
+  <span class="kg-art"></span>
+  <div class="kg-body"><span class="kg-title">Car Arena with friends</span>
+    <p class="kg-desc">Open a live room (2 players). Bump, collect orbs and answer to win.</p></div>
+  <span class="kg-people"><svg viewBox="0 0 24 24" fill="#e4d6ff"><circle cx="9" cy="8" r="3.6"/><circle cx="17" cy="9.5" r="2.8"/><path d="M2 20c0-3.6 3.2-6 7-6s7 2.4 7 6zM16.2 14.2c3.2.2 5.8 2 5.8 4.8h-4.2c0-1.9-.6-3.5-1.6-4.8z"/></svg></span>
+  <span class="kg-go"></span>
+</a>
+
+</body></html>
