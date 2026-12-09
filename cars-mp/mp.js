@@ -457,7 +457,7 @@ async function boot() {
     ui.rc.style.display = 'flex'; renderLobby(ca, ui);
   };
   const joinRoom = async (code) => {
-    MP.name = 'Player 2'; MP.isHost = false; MP.code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    MP.name = myName(); MP.isHost = false; MP.code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
     if (MP.code.length !== 5) { ui.err.textContent = 'Enter the 5-letter room code.'; return; }
     ui.err.textContent = 'Joining...';
     let attempt = 0, gen = 0;
