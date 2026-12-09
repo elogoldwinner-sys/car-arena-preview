@@ -66,6 +66,9 @@ body.mp #reset, body.mp #opts, body.mp #hint { display: none !important; }
 #roster { margin: 10px 0 14px; } .pl { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 6px 10px; font: 700 15px system-ui, sans-serif; color: #1d1650; }
 #roommap { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
 #roommsg { min-height: 20px; font: 700 14px system-ui, sans-serif; color: #e45b5b; margin-bottom: 8px; }
+#mpready.on { background: #1d9e5f !important; }
+.rdy { font: 800 11px system-ui, sans-serif; padding: 2px 8px; border-radius: 999px; background: #eee; color: #888; }
+.rdy.on { background: #d9f5e7; color: #1d9e5f; }
 #mpcount { display: none; position: fixed; inset: 0; z-index: 40; align-items: center; justify-content: center; pointer-events: none; color: #fff; font: 900 110px system-ui, sans-serif; text-shadow: 0 6px 30px rgba(0,0,0,.5); }
 #mplink { font: 600 12px system-ui, sans-serif; color: #4a2fc4; word-break: break-all; margin-bottom: 10px; cursor: pointer; text-decoration: underline; }
 `;
@@ -92,10 +95,26 @@ function buildLobby(ca) {
   const rc = el('div', 'roomcard'); const rb = el('div', 'roombox');
   rb.innerHTML = '<div id="starttl">Online room</div><div id="roomcode"></div><div id="mplink"></div><div id="roomsub"></div><div id="roster"></div><div id="roommap"></div><div id="roommsg"></div>';
   const go = el('button', 'roomgo', 'Start match'); go.className = 'mpbtn'; go.style.display = 'none';
+  const rdy = el('button', 'mpready', "I'm READY"); rdy.className = 'mpbtn alt';
   const leave = el('button', 'roomleave', 'Leave'); leave.className = 'mpbtn alt'; leave.style.marginLeft = '8px';
-  rb.append(go, leave); rc.append(rb); document.body.appendChild(rc);
+  rb.append(rdy, go, leave); rc.append(rb); document.body.appendChild(rc);
   const cnt = el('div', 'mpcount'); document.body.appendChild(cnt);
-  return { name, host, code, join, err, rc, go, leave, cnt };
+  return { name, host, code, join, err, rc, go, leave, cnt, rdy };
+}
+
+/* ---------- lobby roster broadcast (host) ---------- */
+function sendLobbyRoster() {
+  if (!MP.net || !MP.isHost) return;
+  // one distinct color per player: first entry (the host) keeps its pick, later ones get the next free color
+  const n = (typeof ca !== 'undefined' && ca && ca.PALETTE) ? ca.PALETTE.length : 6;
+  const seen = new Set();
+  for (const p of MP.players) {
+    let c = (p.color == null ? 0 : p.color) % n;
+    while (seen.has(c)) c = (c + 1) % n;
+    seen.add(c); p.color = c;
+  }
+  if (MP.net) MP.net.players = MP.players;
+  MP.net.send({ t: 'lobby', map: (typeof ca !== 'undefined' && ca ? ca.mapId() : undefined), roster: MP.players.map((p) => ({ id: p.id, name: p.name, color: p.color, host: !!p.host, ready: !!p.ready })) });
 }
 
 /* ---------- game-message handling ---------- */
@@ -116,18 +135,24 @@ function wireNet(ca, ui) {
     const b = g.bots[0];
     if (m.t === 'hello' && MP.isHost && !MP.started) {
       if (m.me && m.me.id && !MP.players.some((p) => p.id === m.me.id)) { MP.players.push(m.me); if (MP.net) MP.net.players = MP.players; renderLobby(ca, ui); }
-      net.send({ t: 'lobby', map: ca.mapId(), roster: MP.players.map((p) => ({ id: p.id, name: p.name, color: p.color, host: !!p.host })) });
+      sendLobbyRoster();
     }
     else if (m.t === 'lobby' && !MP.isHost) {
       g.setMap(m.map);
       if (m.roster && m.roster.length) {
-        const meEntry = { id: MP.id, name: MP.name, color: MP.color, host: false };
+        const meEntry = { id: MP.id, name: MP.name, color: MP.color, host: false, ready: (MP.players.find((p) => p.id === MP.id) || {}).ready };
         MP.players = m.roster.some((r) => r.id === MP.id) ? m.roster.slice() : m.roster.concat([meEntry]);
         if (MP.net) MP.net.players = MP.players;
+        const me2 = MP.players.find((r) => r.id === MP.id);
+        if (me2 && me2.color != null && me2.color !== MP.color) MP.color = me2.color;
       }
       renderLobby(ca, ui);
     }
     else if (m.t === 'map' && !MP.isHost) { g.setMap(m.map); renderLobby(ca, ui); }
+    else if (m.t === 'ready' && MP.isHost && !MP.started) {
+      const p = MP.players.find((x) => x.id === m.id);
+      if (p) { p.ready = !!m.ready; if (MP.net) MP.net.players = MP.players; renderLobby(ca, ui); sendLobbyRoster(); }
+    }
     else if (m.t === 'start') beginMatch(ca, ui, m);
     else if (m.t === 'st' && MP.started) {
       MP.buf.push({ rt: performance.now(), ...m }); if (MP.buf.length > 30) MP.buf.shift();
@@ -165,19 +190,26 @@ function renderLobby(ca, ui) {
   const ml = document.getElementById('mplink'); ml.textContent = link;
   ml.onclick = () => { try { navigator.clipboard.writeItem ? null : null; navigator.clipboard.writeText(link); ml.textContent = 'Link copied!'; setTimeout(() => ml.textContent = link, 1500); } catch (e) {} };
   document.getElementById('roomsub').textContent = MP.isHost ? 'Share the code or link. The match starts when you tap Start.' : 'Waiting for the host to start...';
-  document.getElementById('roster').innerHTML = MP.players.map((p) => '<div class="pl">' + (p.host ? '&#9733; ' : '') + (p.name || 'Player') + (p.id === MP.id ? ' (you)' : '') + '</div>').join('') + (MP.players.length < 2 ? '<div class="pl" style="opacity:.5">waiting for player 2...</div>' : '');
+  const allRdy = MP.players.length >= 2 && MP.players.every((p) => p.ready);
+  document.getElementById('roster').innerHTML = MP.players.map((p) => '<div class="pl">' + (p.host ? '&#9733; ' : '') + (p.name || 'Player') + (p.id === MP.id ? ' (you)' : '') + ' <span class="rdy' + (p.ready ? ' on' : '') + '">' + (p.ready ? 'READY \u2713' : 'not ready') + '</span></div>').join('') + (MP.players.length < 2 ? '<div class="pl" style="opacity:.5">waiting for player 2...</div>' : '');
+  const meEntry = MP.players.find((p) => p.id === MP.id);
+  ui.rdy.className = 'mpbtn alt' + (meEntry && meEntry.ready ? ' on' : '');
+  ui.rdy.textContent = meEntry && meEntry.ready ? 'READY \u2713 (tap to cancel)' : "I'm READY";
+  const rm0 = document.getElementById('roommsg');
+  if (!MP.started && MP.players.length >= 2 && !allRdy) rm0.textContent = MP.isHost ? 'Everyone must tap READY before you can start.' : 'Tap READY so the host can start.';
+  else if (!MP.started && allRdy) rm0.textContent = MP.isHost ? 'Everyone is READY - start when you like!' : 'All set! Waiting for the host to start...';
   const rm = document.getElementById('roommap');
   if (MP.isHost) {
     rm.innerHTML = '';
     for (const id of ca.MAP_IDS) {
       const c = el('button', null, ca.MAPS_USE[id].name); c.className = 'mchip m-' + id + (ca.mapId() === id ? ' on' : '');
-      c.onclick = () => { ca.getGame().setMap(id); MP.net.send({ t: 'map', map: id }); renderLobby(ca, ui); };
+      c.onclick = () => { ca.getGame().setMap(id); MP.players.forEach((p) => { p.ready = false; }); MP.net.send({ t: 'map', map: id }); sendLobbyRoster(); renderLobby(ca, ui); };
       rm.appendChild(c);
     }
   } else rm.innerHTML = '<div style="font:700 14px system-ui;color:#4a2fc4">Arena: ' + ca.map().name + '</div>';
   ui.go.style.display = MP.isHost ? 'inline-block' : 'none';
-  ui.go.disabled = MP.players.length < 2;
-  ui.go.style.opacity = MP.players.length < 2 ? 0.5 : 1;
+  ui.go.disabled = MP.players.length < 2 || !allRdy;
+  ui.go.style.opacity = ui.go.disabled ? 0.5 : 1;
 }
 
 /* ---------- match lifecycle ---------- */
@@ -412,7 +444,7 @@ async function boot() {
   const dots = document.getElementById('cardots');
   try { const v = parseInt(localStorage.getItem('ca-color'), 10); if (v >= 0) MP.color = v; } catch (e) {}
   [...dots.children].forEach((d, i) => d.addEventListener('click', () => { MP.color = i; }));
-  const myName = () => (ui.name.value || 'Player').trim().slice(0, 12) || 'Player';
+  const myName = () => (ui.name.value || 'Player').trim().slice(0, 20) || 'Player';
 
   const hostRoom = async () => {
     MP.name = myName(); MP.isHost = true; MP.code = makeCode();
@@ -425,7 +457,7 @@ async function boot() {
     ui.rc.style.display = 'flex'; renderLobby(ca, ui);
   };
   const joinRoom = async (code) => {
-    MP.name = myName(); MP.isHost = false; MP.code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    MP.name = 'Player 2'; MP.isHost = false; MP.code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
     if (MP.code.length !== 5) { ui.err.textContent = 'Enter the 5-letter room code.'; return; }
     ui.err.textContent = 'Joining...';
     let attempt = 0, gen = 0;
@@ -462,6 +494,16 @@ async function boot() {
   };
   ui.host.onclick = hostRoom;
   ui.join.onclick = () => joinRoom(ui.code.value);
+  let rdyAt = 0;
+  ui.rdy.onclick = () => {
+    const now = Date.now(); if (now - rdyAt < 400) return; rdyAt = now;
+    const meEntry = MP.players.find((p) => p.id === MP.id);
+    const next = !(meEntry && meEntry.ready);
+    if (meEntry) meEntry.ready = next;
+    if (MP.isHost) { sendLobbyRoster(); }
+    else if (MP.net) MP.net.send({ t: 'ready', id: MP.id, ready: next });
+    renderLobby(ca, ui);
+  };
   ui.go.onclick = () => {
     if (MP.players.length < 2 || !MP.isHost) return;
     MP.net.update({ locked: true });
@@ -472,7 +514,7 @@ async function boot() {
   };
   ui.leave.onclick = () => { if (MP.net) MP.net.leave(); location.reload(); };
   // lobby presence nudge: re-track every 3s until the match starts so a missed presence sync recovers
-  const hb = setInterval(() => { if (MP.started || !MP.net || !MP.net.ch) { if (MP.started) clearInterval(hb); return; } if (MP.isHost) MP.net.send({ t: 'lobby', map: ca.mapId(), roster: MP.players.map((p) => ({ id: p.id, name: p.name, color: p.color, host: !!p.host })) }); }, 3000);
+  const hb = setInterval(() => { if (MP.started || !MP.net || !MP.net.ch) { if (MP.started) clearInterval(hb); return; } sendLobbyRoster(); }, 3000);
   const auto = MPP_.get('room');
   if (auto) joinRoom(auto);
 }
