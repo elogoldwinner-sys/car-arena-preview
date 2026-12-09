@@ -74,7 +74,7 @@ document.head.appendChild(css);
 function el(tag, id, html) { const e = document.createElement(tag); if (id) e.id = id; if (html != null) e.innerHTML = html; return e; }
 function buildLobby(ca) {
   const box = document.getElementById('startbox');
-  const name = el('input', 'mpname', ''); name.className = 'mpin name'; name.placeholder = 'Your name'; name.maxLength = 12;
+  const name = el('input', 'mpname', ''); name.className = 'mpin name'; name.placeholder = 'Your name'; name.maxLength = 20;
   try { name.value = localStorage.getItem('ca-name') || ''; } catch (e) {}
   name.oninput = () => { try { localStorage.setItem('ca-name', name.value); } catch (e) {} };
   box.insertBefore(name, document.getElementById('starttl').nextSibling);
