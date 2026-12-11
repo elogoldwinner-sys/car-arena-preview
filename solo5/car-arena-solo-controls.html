@@ -100,10 +100,14 @@
 .preview-shell body>*:not(#preview-shell){display:none!important}
 .preview-shell #preview-shell{position:fixed;inset:0;display:flex;flex-direction:column;background:#1b1446;color:#fff;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #preview-shell header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;background:#2a2057;color:#fff;font-size:13px;font-weight:700}
-#preview-shell button{background:#fff;color:#29215e;border:0;border-radius:8px;font:700 13px system-ui;padding:7px 12px;cursor:pointer;min-height:32px}
+#preview-shell button{background:#fff;color:#29215e;border:0;border-radius:8px;font:700 13px system-ui;padding:7px 12px;cursor:pointer;min-height:44px;flex-shrink:0;touch-action:manipulation}
 #preview-shell iframe{width:100%;flex:1;min-height:0;border:0;display:block}
 #preview-notice{color:#ffd681;max-width:50%;font-size:12px}
-#timer{left:auto;right:13px;top:58px;transform:none}#toast{top:125px;font-size:18px}#camera-mode{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:8;border:2px solid #fff;background:#392c71;color:#fff;border-radius:18px;padding:8px 11px;font:800 13px system-ui;min-height:38px;white-space:nowrap;touch-action:manipulation}
+#timer{left:auto;right:13px;top:58px;transform:none}#toast{top:125px;font-size:18px}#top-actions{margin-left:auto;display:flex;gap:8px;align-items:center;pointer-events:auto}
+#camera-mode{z-index:8;border:2px solid #fff;background:#392c71;color:#fff;border-radius:18px;padding:6px 9px;font:800 13px system-ui;min-height:44px;white-space:nowrap;touch-action:manipulation}
+#top-actions #finishbtn,#top-actions #reset{min-height:44px;min-width:44px;touch-action:manipulation}
+@media(max-width:520px){html.embed #arena-label{display:none}#top-actions{gap:6px}#camera-mode{font-size:12px;padding-inline:6px}}
+@media(max-width:440px){html.embed #hud{left:8px;right:8px}html.embed #top-actions #finishbtn{padding-inline:8px}html.embed body.left-hud-open #left-hud-toggle{left:8px}html.embed #speed{position:fixed;left:8px;top:59px}html.embed #hp{left:8px;top:110px;font-size:13px}html.embed #shieldtag{left:8px;top:140px;font-size:11px}}
 #camera-mode[aria-pressed=true]{background:#286553}#selected-power{position:fixed;top:107px;left:50%;transform:translateX(-50%);color:#fff;background:#33215c;border-radius:10px;padding:3px 9px;font:700 12px system-ui;pointer-events:none;min-width:max-content}#selected-power:empty{display:none}
 #cycle-ability{display:flex;flex-direction:column;justify-content:center;gap:0;line-height:1;color:#fff;background:rgba(75,52,164,.82);font-size:36px;padding:0;touch-action:manipulation}#cycle-ability small{font:800 10px system-ui;text-transform:uppercase;letter-spacing:.05em}#cycle-ability:disabled{opacity:.47}
 #left-hud-toggle{position:fixed;z-index:9;top:8px;left:8px;width:45px;height:40px;min-width:44px;border:2px solid #fff;border-radius:14px;background:#392c71;color:#fff;font:800 27px/1 system-ui;touch-action:manipulation}body.left-hud-open #left-hud-toggle{top:8px;left:106px}body:not(.left-hud-open) #speed,body:not(.left-hud-open) #hp,body:not(.left-hud-open) #shieldtag{visibility:hidden}#nitrobar{display:none} @media(max-height:390px){#selected-power{top:105px}}
@@ -131,9 +135,9 @@ if(document.documentElement.classList.contains('preview-shell')){
 }
 </script>
 <canvas id="view"></canvas>
-<button type="button" id="left-hud-toggle" aria-expanded="false" aria-label="Show left panels" aria-controls="speed hp shieldtag">›</button><div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
+<button type="button" id="left-hud-toggle" aria-expanded="false" aria-label="Show left panels" aria-controls="speed hp shieldtag">›</button><div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div id="top-actions"><div class="pill" id="arena-label">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button type="button" id="camera-mode" aria-pressed="false" title="Change camera height">Camera: Current</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
-<div id="queue" aria-label="Collected abilities"></div><div id="selected-power" role="status" aria-live="polite"></div><button type="button" id="camera-mode" aria-pressed="false" title="Change camera height">Camera: Current</button><div id="shieldtag"></div><div id="toast"></div>
+<div id="queue" aria-label="Collected abilities"></div><div id="selected-power" role="status" aria-live="polite"></div><div id="shieldtag"></div><div id="toast"></div>
 <div id="quiz"><div id="qcard"><div id="qtop"><span>QUESTION</span><div id="qtrack"><div id="qbar"></div></div></div><div id="qtext" dir="auto"></div><img id="qimg" alt="" hidden><div id="qopts"></div><div id="qmsg"></div></div></div>
 <div id="hp"></div><div id="timer"></div>
 <div id="startcard"><div id="startbox"><div id="starttl">Choose your car</div><div id="cardots"></div><div id="mapttl">Arena</div><div id="mapdots"></div><button id="startbtn">Start</button></div></div>
@@ -981,4 +985,4 @@ loadAll().then((img) => {
 });
 </script>
 </body>
-</html>
+                      </html>
