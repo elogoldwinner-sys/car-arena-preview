@@ -32,7 +32,7 @@
   #queue .slot { width: 46px; height: 46px; border-radius: 50%; background: rgba(30,20,90,.5); border: 2px solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; }
   #queue .slot img { width: 100%; height: 100%; }
   #queue .slot.sel { border-color: #fff; box-shadow: 0 0 12px rgba(255,255,255,.9); transform: scale(1.12); }
-  #shieldtag { position: fixed; top: 74px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(76,201,255,.8); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
+  #shieldtag { position: fixed; top: 99px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(76,201,255,.8); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
   #item { position: fixed; top: 74px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(255,90,200,.75); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
   #toast { position: fixed; top: 96px; left: 0; right: 0; text-align: center; color: #fff; font-weight: 900; font-size: 22px; text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s; pointer-events: none; }
   #stick { display: none; position: fixed; left: 22px; bottom: 26px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.55); touch-action: none; }
@@ -107,10 +107,11 @@
 #camera-mode{z-index:8;border:2px solid #fff;background:#392c71;color:#fff;border-radius:18px;padding:6px 9px;font:800 13px system-ui;min-height:44px;white-space:nowrap;touch-action:manipulation}
 #top-actions #finishbtn,#top-actions #reset{min-height:44px;min-width:44px;touch-action:manipulation}
 @media(max-width:520px){html.embed #arena-label{display:none}#top-actions{gap:6px}#camera-mode{font-size:12px;padding-inline:6px}}
-@media(max-width:440px){html.embed #hud{left:8px;right:8px}html.embed #top-actions #finishbtn{padding-inline:8px}html.embed body.left-hud-open #left-hud-toggle{left:8px}html.embed #speed{position:fixed;left:8px;top:59px}html.embed #hp{left:8px;top:110px;font-size:13px}html.embed #shieldtag{left:8px;top:140px;font-size:11px}}
+@media(max-width:360px){html.embed #speed{top:58px!important}html.embed #hp{top:103px!important}html.embed #shieldtag{top:132px!important}}
+@media(max-width:440px){html.embed #hud{left:8px;right:8px}html.embed #top-actions #finishbtn{padding-inline:8px}html.embed #speed{position:fixed;left:8px;top:8px;font-size:16px}html.embed #hp{left:8px;top:58px;font-size:13px}html.embed #shieldtag{left:8px;top:86px;font-size:11px}}
 #camera-mode[aria-pressed=true]{background:#286553}#selected-power{position:fixed;top:107px;left:50%;transform:translateX(-50%);color:#fff;background:#33215c;border-radius:10px;padding:3px 9px;font:700 12px system-ui;pointer-events:none;min-width:max-content}#selected-power:empty{display:none}
 #cycle-ability{display:flex;flex-direction:column;justify-content:center;gap:0;line-height:1;color:#fff;background:rgba(75,52,164,.82);font-size:36px;padding:0;touch-action:manipulation}#cycle-ability small{font:800 10px system-ui;text-transform:uppercase;letter-spacing:.05em}#cycle-ability:disabled{opacity:.47}
-#left-hud-toggle{position:fixed;z-index:9;top:8px;left:8px;width:45px;height:40px;min-width:44px;border:2px solid #fff;border-radius:14px;background:#392c71;color:#fff;font:800 27px/1 system-ui;touch-action:manipulation}body.left-hud-open #left-hud-toggle{top:8px;left:106px}body:not(.left-hud-open) #speed,body:not(.left-hud-open) #hp,body:not(.left-hud-open) #shieldtag{visibility:hidden}#nitrobar{display:none} @media(max-height:390px){#selected-power{top:105px}}
+#nitrobar{display:none} @media(max-height:390px){#selected-power{top:105px}}
 #startbox{box-sizing:border-box;touch-action:pan-y;overscroll-behavior:contain}
 </style><script>if(new URLSearchParams(location.search).get('embed')!=='1'||parent===window)document.documentElement.classList.add('preview-shell');</script></head>
 <body>
@@ -135,7 +136,7 @@ if(document.documentElement.classList.contains('preview-shell')){
 }
 </script>
 <canvas id="view" tabindex="-1" style="outline:none"></canvas>
-<button type="button" id="left-hud-toggle" aria-expanded="false" aria-label="Show left panels" aria-controls="speed hp shieldtag">›</button><div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div id="top-actions"><div class="pill" id="arena-label">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button type="button" id="camera-mode" aria-pressed="false" title="Change camera height">Camera: Current</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
+<div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div id="top-actions"><div class="pill" id="arena-label">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button type="button" id="camera-mode" aria-pressed="false" title="Change camera height">Camera: Current</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
 <div id="queue" aria-label="Collected abilities"></div><div id="selected-power" role="status" aria-live="polite"></div><div id="shieldtag"></div><div id="toast"></div>
 <div id="quiz"><div id="qcard"><div id="qtop"><span>QUESTION</span><div id="qtrack"><div id="qbar"></div></div></div><div id="qtext" dir="auto"></div><img id="qimg" alt="" hidden><div id="qopts"></div><div id="qmsg"></div></div></div>
@@ -951,8 +952,6 @@ let game;
 loadAll().then((img) => {
   window.__caReady = true; const cl = document.getElementById('caload'); if (cl) cl.remove();
   game = new Game(document.getElementById('view'), img); window.__game = game; window.__keys = keys; window.__pads = PADS; window.__cols = COLS; game.syncCamera();
-  const hudToggle=document.getElementById('left-hud-toggle');
-  hudToggle.addEventListener('click',()=>{const open=document.body.classList.toggle('left-hud-open');hudToggle.textContent=open?'‹':'›';hudToggle.setAttribute('aria-expanded',String(open));hudToggle.setAttribute('aria-label',open?'Hide left panels':'Show left panels');});
   document.getElementById('camera-mode').addEventListener('click',(e)=>{game.toggleCamera();if(e.detail && !document.body.classList.contains('touch'))document.getElementById('view').focus({preventScroll:true});}); document.getElementById('cycle-ability').addEventListener('click',()=>game.cycleAbility());
   if (EMBED) {
     document.documentElement.classList.add('embed');
@@ -985,4 +984,4 @@ loadAll().then((img) => {
 });
 </script>
 </body>
-   </html>
+</html>
