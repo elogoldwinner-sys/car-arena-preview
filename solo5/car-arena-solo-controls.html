@@ -131,10 +131,10 @@ if(document.documentElement.classList.contains('preview-shell')){
   if(request){try{await request.call(shell,{navigationUI:'hide'});if(fs())return;}catch{}}
   fallback=true;note.textContent='Fills the page only in this browser. Try opening in Chrome.';sync();
  });
- frame.src=location.pathname+'?embed=1&touch=1'+(new URLSearchParams(location.search).has('overview')?'&overview=1':'');
+ frame.src=location.pathname+'?embed=1'+(new URLSearchParams(location.search).has('overview')?'&overview=1':'');
 }
 </script>
-<canvas id="view"></canvas>
+<canvas id="view" tabindex="-1" style="outline:none"></canvas>
 <button type="button" id="left-hud-toggle" aria-expanded="false" aria-label="Show left panels" aria-controls="speed hp shieldtag">›</button><div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div id="top-actions"><div class="pill" id="arena-label">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button type="button" id="camera-mode" aria-pressed="false" title="Change camera height">Camera: Current</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
 <div id="queue" aria-label="Collected abilities"></div><div id="selected-power" role="status" aria-live="polite"></div><div id="shieldtag"></div><div id="toast"></div>
@@ -147,7 +147,7 @@ if(document.documentElement.classList.contains('preview-shell')){
 <div id="fps"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="acts"><div class="btn act fire" id="firebtn" data-k="fire">&#9733;</div><button type="button" class="btn act bst" id="cycle-ability" aria-label="Next ability" disabled><span aria-hidden="true">↻</span><small>Next</small></button><div class="btn act drf" data-k="hand">&#8765;</div><div class="btn act rev" id="revbtn" data-k="rev">R</div></div>
-<div id="hint">Arrow keys or WASD: the car goes where you point &middot; E = next ability &middot; F = use selected ability &middot; C = camera &middot; Q = reverse &middot; R = reset</div>
+<div id="hint">Arrow keys or WASD: the car goes where you point &middot; Ctrl = next ability &middot; Space = use selected ability &middot; Shift = handbrake &middot; C = camera &middot; Q = reverse &middot; R = reset</div>
 
 <div id="caload" style="position:fixed;inset:0;z-index:99;background:#1b1446;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:700 18px system-ui,sans-serif;text-align:center;padding:24px"><div id="camsg">Loading Car Arena...</div><div id="caerr" style="font:500 13px system-ui,sans-serif;opacity:.8;max-width:90%;word-break:break-word"></div><button id="caretry" style="display:none;background:#ff5d8f;color:#fff;border:0;border-radius:14px;font:800 18px system-ui,sans-serif;padding:12px 32px;min-height:48px">Tap to retry</button></div>
 <script>
@@ -356,8 +356,8 @@ if (SPLIT) document.body.classList.add('split');
 const keys = { left: false, right: false, gas: false, brake: false, hand: false, boost: false, fire: false };
 
 /* ---------- input ---------- */
-const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', KeyF: 'fire', Enter: 'fire' };
-addEventListener('keydown', (e) => { if (e.target?.closest?.('button,input,select,textarea')) return; if (!e.repeat && e.code==='KeyE') {game?.cycleAbility();e.preventDefault();return;} if (!e.repeat&&e.code==='KeyC') {game?.toggleCamera();e.preventDefault();return;} if (e.code === 'KeyQ') { reverse = !reverse; const rb = document.getElementById('revbtn'); if (rb) rb.classList.toggle('on', reverse); } if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ShiftLeft: 'hand', ShiftRight: 'hand' };
+addEventListener('keydown', (e) => { if (e.target?.closest?.('button,input,select,textarea,[contenteditable]')) return; if (e.code==='ControlLeft' || e.code==='ControlRight' || e.code==='Space') { if (!game || game.hold || game.quiz || game.over || game.myOut) return; e.preventDefault(); if (!e.repeat && !e.altKey && !e.metaKey) { if(e.code==='Space') { if(!e.ctrlKey) game.fire(); } else game.cycleAbility(); } return; } if(e.ctrlKey || e.metaKey || e.altKey) return; if (!e.repeat&&e.code==='KeyC') {game?.toggleCamera();e.preventDefault();return;} if (e.code === 'KeyQ') { reverse = !reverse; const rb = document.getElementById('revbtn'); if (rb) rb.classList.toggle('on', reverse); } if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || params.has('touch')) document.body.classList.add('touch');
@@ -953,7 +953,7 @@ loadAll().then((img) => {
   game = new Game(document.getElementById('view'), img); window.__game = game; window.__keys = keys; window.__pads = PADS; window.__cols = COLS; game.syncCamera();
   const hudToggle=document.getElementById('left-hud-toggle');
   hudToggle.addEventListener('click',()=>{const open=document.body.classList.toggle('left-hud-open');hudToggle.textContent=open?'‹':'›';hudToggle.setAttribute('aria-expanded',String(open));hudToggle.setAttribute('aria-label',open?'Hide left panels':'Show left panels');});
-  document.getElementById('camera-mode').addEventListener('click',()=>game.toggleCamera()); document.getElementById('cycle-ability').addEventListener('click',()=>game.cycleAbility());
+  document.getElementById('camera-mode').addEventListener('click',(e)=>{game.toggleCamera();if(e.detail && !document.body.classList.contains('touch'))document.getElementById('view').focus({preventScroll:true});}); document.getElementById('cycle-ability').addEventListener('click',()=>game.cycleAbility());
   if (EMBED) {
     document.documentElement.classList.add('embed');
     window.addEventListener('message', (ev) => {
@@ -976,7 +976,7 @@ loadAll().then((img) => {
     mopts.forEach((o) => { const b = document.createElement('button'); b.className = 'mchip m-' + o.id + (o.id === cur ? ' on' : ''); b.textContent = o.n;
       b.onclick = () => { if (o.id === cur && o.id !== 'random') return; try { localStorage.setItem('ca-controls-preview-map', o.id); } catch (e) { /* storage blocked */ } const url = new URL(location.href); url.searchParams.set('map', o.id === 'random' ? MAP_IDS[Math.floor(Math.random()*MAP_IDS.length)] : o.id); url.searchParams.set('pick', o.id); location.replace(url); }; mrow.appendChild(b); });
     sel(pick); document.getElementById('startcard').style.display = 'flex';
-    document.getElementById('startbtn').onclick = () => { document.getElementById('startcard').style.display = 'none'; game.hold = false; game.last = performance.now(); game.acc = 0; };
+    document.getElementById('startbtn').onclick = () => { document.getElementById('startcard').style.display = 'none'; game.hold = false; document.getElementById('view').focus({preventScroll:true}); game.last = performance.now(); game.acc = 0; };
   }
   if (params.has('demo')) {
     const t0 = performance.now();
@@ -985,4 +985,4 @@ loadAll().then((img) => {
 });
 </script>
 </body>
-                      </html>
+   </html>
